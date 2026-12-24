@@ -96,6 +96,7 @@ async function refresh() {
 	el("account").textContent =
 		me.login + " · LeetCode @" + me.leetcode + " · Edit";
 	el("profile").elements.leetcode.value = me.leetcode;
+	showCodeforces(me.codeforces);
 	el("status").textContent = me.status + " Next sync: " + date(me.next_sync);
 	data = await api("/practice");
 	render();
@@ -345,3 +346,48 @@ el("watch").addEventListener("click", () => {
 		.catch(() => el("movie").focus());
 });
 if (location.hash === "#film") el("movie").scrollIntoView({ block: "center" });
+
+function showCodeforces(cf) {
+	const input = el("cfForm").elements.handle;
+	if (!el("cfPanel").open || !input.value) input.value = cf?.handle || "";
+	el("cfClear").hidden = !cf;
+	el("cfTitle").textContent = cf
+		? "Codeforces · " +
+			cf.handle +
+			" · " +
+			cf.solved +
+			" solved in " +
+			cf.submissions +
+			" recent submissions" +
+			(cf.error ? " · Sync issue" : "")
+		: "Connect Codeforces (optional)";
+	el("cfInfo").textContent = cf
+		? (cf.error ? cf.error + " " : "") +
+			"Last synced " +
+			date(cf.synced_at) +
+			". Distinct accepted contest problems in this snapshot only. Sync now refreshes both accounts. Results are cached for 5 minutes."
+		: "Your LeetCode review schedule stays separate.";
+}
+async function saveCodeforces(handle) {
+	const feedback = el("cfFeedback");
+	feedback.textContent = handle
+		? "Checking the public handle…"
+		: "Removing the snapshot…";
+	el("cfSave").disabled = el("cfClear").disabled = true;
+	try {
+		const me = await api("/me/codeforces", "PUT", { handle });
+		el("cfForm").elements.handle.value = me.codeforces?.handle || "";
+		showCodeforces(me.codeforces);
+		feedback.textContent = handle
+			? "Codeforces connected."
+			: "Codeforces unlinked.";
+	} catch (err) {
+		feedback.textContent = err.message;
+	} finally {
+		el("cfSave").disabled = el("cfClear").disabled = false;
+	}
+}
+on("cfForm", "submit", () =>
+	saveCodeforces(el("cfForm").elements.handle.value.trim()),
+);
+on("cfClear", "click", () => saveCodeforces(null));

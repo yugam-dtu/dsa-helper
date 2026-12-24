@@ -47,7 +47,7 @@
 </div></section>
 <section id="questions"><small>FAQ</small><h2>Before you start</h2>
 <details><summary>Why use Recall alongside LeetCode?</summary><p>An accepted solution tells you the code passed. Recall tracks whether you could solve it independently and tells you when to try again.</p></details>
-<details><summary>What data does Recall use?</summary><p>Recall stores your tracker login, a password hash, public handle, practice history, topic totals and activity dates. A self-hosted alfa service reads public LeetCode data. Never share a LeetCode password or cookie here.</p></details>
+<details><summary>What data does Recall use?</summary><p>Recall stores your tracker login, password hash, public handles, practice history, topic totals and activity dates. Linking Codeforces also saves a snapshot of up to 100 public submissions. A self-hosted alfa service reads public LeetCode data. Never share a LeetCode password or cookie here.</p></details>
 <details><summary>How often does it sync?</summary><p>About every four hours while the service is awake. Click Sync now for an earlier check. Public data can be cached, and private activity may be missing.</p></details>
 <details><summary>What counts toward a streak?</summary><p>Any public LeetCode submission on a UTC calendar day counts. A review recorded only in Recall won’t change the LeetCode streak.</p></details>
 </section>
@@ -72,6 +72,17 @@
 <form id="profile" class="bar"><label>Public username<input required name="leetcode"></label><button>Save username</button></form>
 <p>Changing the username keeps existing practice history.</p></details>
 <p id="status"></p>
+<details id="cfPanel" class="card">
+<summary id="cfTitle">Connect Codeforces (optional)</summary>
+<p>Use a public handle to sync your latest 100 submissions. Recall saves the handle, submission IDs, times, problem IDs, tags and verdicts. No passwords or source code. Unlinking clears this snapshot.</p>
+<form id="cfForm" class="bar">
+<label>Codeforces handle<input name="handle" required maxlength="50" placeholder="Public handle" autocapitalize="none" spellcheck="false"></label>
+<button class="primary" id="cfSave">Save and sync</button>
+<button type="button" id="cfClear" hidden>Unlink</button>
+</form>
+<p id="cfInfo"></p>
+<p id="cfFeedback" role="status"></p>
+</details>
 <section class="overview">
 <div class="card"><small>LEETCODE · ALL TIME</small><h2 id="solved"></h2><div id="counts"></div></div>
 <div class="card"><small>DAILY STREAK · UTC</small><h2 id="streak"></h2><div id="week"></div><p id="today"></p></div>

@@ -714,3 +714,108 @@ file without downloading it all again.
 **Exercise.** Update the example feedback for a hint to explain which
 part of Two Sum to recall. Click both choices and check that neither
 changes a real account.
+
+## Milestone 11 — Connect a Codeforces account
+
+**Try it.** Sign in to Recall, open **Connect Codeforces (optional)** and
+enter a public handle. Save and sync reads up to 100 recent submissions.
+The panel shows the number of submissions, distinct solved contest problems
+and the last successful update. **Unlink** clears the stored handle and
+snapshot. Signing up still requires a public LeetCode handle in this step.
+
+### What travels where
+
+```text
+Signed-in student → PUT /me/codeforces → validate public handle
+                                               ↓
+Manual or scheduled sync → practice.py → codeforces.py
+                                               ↓
+                           five-minute cache or official user.status
+                                               ↓
+                       keep IDs, timestamps, verdicts and problem tags
+                                               ↓
+                 PostgreSQL users row → GET /me → summary for that user
+```
+
+- **main.py** reuses the existing JWT identity and database session.
+  Send `{"handle":"tourist"}` to link or `{"handle":null}` to unlink.
+  A caller cannot provide another person's tracker ID. A public handle
+  lookup cannot establish account ownership. An invalid replacement leaves
+  the original connection untouched.
+- **codeforces.py** uses the [official user.status method](https://codeforces.com/apiHelp/methods#user.status).
+  HTTPX2 sends the handle as a query parameter. No Codeforces key, cookie,
+  password or source code is required. Pydantic checks fields and omits
+  unused author details. One provider-specific file keeps changes to its
+  response format away from LeetCode and review scheduling.
+- **database.py** and **migrations/versions/030_codeforces.py** add a handle,
+  JSONB snapshot and last error. Nullable columns let existing accounts
+  keep working. A rolling snapshot is cheap to replace and unlink. A table
+  with one row per submission would be better for complete histories.
+  No existing practice row is repurposed.
+- **practice.py** calls the adapter from the same path used by both the
+  Sync now button and worker.py. The providers can fail independently.
+  A Codeforces error retains the last good snapshot. A failed LeetCode
+  sync can still return an HTTP error even when Codeforces updated.
+- **static/index.html**, **static/app.js** and **static/style.css** add the
+  optional panel to the existing dashboard. This step keeps the current
+  frontend until the React milestone. The panel shows exactly what was
+  counted and never adds Codeforces rows to the LeetCode review list.
+- **test_tracker.py** checks access control, invalid handles, unlinking,
+  caching, malformed data, concurrent calls, worker timing, missing
+  upstream services and duplicate IDs. It replaces network calls with
+  controlled responses, so tests don't spend the external request quota.
+
+**Two ways of counting.** A submission ID identifies a single attempt.
+Problem 100A and problem 101A are different because their contest IDs
+differ. A wrong answer plus two accepted submissions on 100A give three
+attempts but one solved problem. An exact replay of the same submission
+ID adds nothing. The solved count requires an OK verdict and a contest ID.
+This is a recent public snapshot, not a lifetime total.
+
+**Request pacing.** A PostgreSQL advisory lock is a shared numbered lock
+with a meaning we choose. Every tracker process on the same database uses
+the same number. On a cache miss, one transaction gets the lock and keeps
+it for two seconds after the network call, including on errors. Another
+concurrent request gets 429 and can retry. A Python-only lock would miss
+the separate worker process. Holding a connection while waiting is a
+trade-off for this small pilot. Independent installations do not share
+this lock. Repeated requests for the same linked account within five
+minutes reuse its snapshot. This is separate from a resumable training cache.
+
+**What we checked.** The development Mac reported arm64 and 16 GiB RAM.
+Python parsed a real sample of 100 Codeforces submissions. All 27 local
+tests passed using PostgreSQL. A simulated provider outage kept previously
+saved data. The worker test runs due checks directly without a four-hour wait.
+
+### Why training needs its own history
+
+A sample of the last 100 attempts can start halfway through a problem's
+history. Calling the first visible submission the first-ever attempt could
+create the wrong start date and the wrong seven-day outcome. Never train
+from these profile snapshots alone. A model of a new attempt also cannot
+use that attempt's verdict, language or any later ratings.
+
+**Planned checkpoints, not measured results.** Use a resumable, paced,
+CPU-only pilot of 200 public histories before scaling. Define one example
+per first user/problem attempt. Use only information available strictly
+before that attempt. Exclude examples with fewer than seven observed days.
+Use chronological splits with a seven-day gap for outcomes to mature.
+Compare a rating-only baseline, logistic regression and LightGBM using
+AUC, log loss and calibration at 2,000, 5,000 and 10,000 users. Keep test
+dates and evaluation populations comparable. Report poor performance and
+inspect leakage, missing history and rating coverage. Do not claim success
+probabilities until validated. Keep revision reminders separate.
+
+The student pilot still needs a React onboarding preview, Today view,
+difficulty feedback, a progress view, deletion, backups, error reporting
+and day-seven retention measurement. Start with ten students, ask what
+confused them and address that feedback before expanding.
+
+**Interview questions.** Why validate before saving? To keep a working
+connection if a replacement is wrong. Why use a cache? To avoid repeating
+a slow external call. What is leakage? A prediction using information that
+would have been unavailable when the decision was made.
+
+**Exercise.** In test_cf_link_and_cache, add a fourth unique submission
+that is accepted on a different contest with the same problem index.
+Update the expected counts. Run `./local.sh test` and ask me to check it.

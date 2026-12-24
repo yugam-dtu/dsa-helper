@@ -22,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import auth
+import codeforces
 import leetcode
 import practice
 import worker
@@ -51,7 +52,13 @@ requests_by_ip = {}
 async def limit_sensitive_requests(request: Request, call_next):
     # One web process, one minute windows. Use a shared limiter before scaling out.
     route = request.url.path.rstrip("/")
-    limits = {"/signup": 4, "/login": 12, "/sync": 4, "/me/leetcode": 4}
+    limits = {
+        "/signup": 4,
+        "/login": 12,
+        "/sync": 4,
+        "/me/leetcode": 4,
+        "/me/codeforces": 4,
+    }
     if (
         os.getenv("PUBLIC_DEMO") == "1"
         and route in limits
@@ -110,6 +117,21 @@ class Credentials(Input):
 
 class Profile(Input):
     leetcode: Handle
+
+
+class CodeforcesProfile(Input):
+    handle: (
+        Annotated[
+            str,
+            StringConstraints(
+                strip_whitespace=True,
+                min_length=1,
+                max_length=50,
+                pattern=r"^[A-Za-z0-9_.-]+$",
+            ),
+        ]
+        | None
+    )
 
 
 class Signup(Credentials, Profile):
@@ -189,10 +211,34 @@ def profile(user: Me):
     return {
         "login": user.login,
         "leetcode": user.leetcode,
+        "codeforces": codeforces.summary(user),
         "status": user.sync_status,
         "last_sync": user.last_sync,
         "next_sync": user.next_sync,
     }
+
+
+@app.put("/me/codeforces")
+def set_codeforces(data: CodeforcesProfile, user: Me, db: DB):
+    """A null handle unlinks this account and clears its cached submissions."""
+    user = db.scalar(
+        select(User)
+        .where(User.id == user.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if data.handle is None:
+        user.codeforces = None
+        user.cf_snapshot = None
+        user.cf_error = None
+    else:
+        try:
+            codeforces.refresh(db, user, data.handle)
+        except codeforces.CodeforcesError as exc:
+            db.rollback()
+            raise HTTPException(exc.code, str(exc)) from exc
+    db.commit()
+    return profile(user)
 
 
 @app.put("/me/leetcode")

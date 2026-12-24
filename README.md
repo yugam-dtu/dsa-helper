@@ -27,6 +27,15 @@ Two weeks after getting *Accepted* on Two Sum, could you still find the compleme
 3. **Sync now** to import your latest 20 accepted submissions and load your all-time stats. Use **Add problem** to fill older gaps.
 4. **Open Due only** and retry a problem from memory. Choose a result after you finish. Use **Edit** to correct a topic or hint without starting a new review.
 
+## Optional Codeforces sync
+
+After signing in, expand **Connect Codeforces** and save a public handle.
+Recall reads the latest 100 public submissions through the official API.
+**Sync now** and scheduled checks update both providers. The snapshot is
+cached for five minutes. Unlink to remove it. These counts are separate
+from LeetCode reviews. Prediction models have not been trained yet.
+[Read the implementation notes](NOTES.md#milestone-11--connect-a-codeforces-account).
+
 ## How a review works
 
 Imagine solving Two Sum on Monday at 10 AM. Your first review is due Tuesday at 10 AM. You actually revisit it Wednesday at noon. What happens then?
@@ -57,6 +66,7 @@ flowchart LR
     A[Browser] -->|HTTPS + JWT| B[FastAPI]
     B -->|Sync now| C[Sync logic]
     D[Scheduled worker] --> C
+    C --> CF[codeforces.py] --> API[Official Codeforces API]
     C --> E[leetcode.py]
     E --> F[Self-hosted alfa]
     F --> G[Public LeetCode data]

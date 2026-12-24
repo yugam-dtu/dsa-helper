@@ -535,3 +535,26 @@ footer {
 		margin-bottom: 38px;
 	}
 }
+#cfPanel {
+	margin-bottom: 18px;
+	padding: 18px 22px;
+	overflow-wrap: anywhere;
+}
+#cfPanel p {
+	max-width: 75ch;
+}
+#cfPanel summary {
+	color: #135441;
+}
+#cfForm label {
+	margin: 0;
+	min-width: 0;
+}
+#cfForm {
+	align-items: end;
+}
+#cfFeedback {
+	font-weight: 600;
+	color: #135441;
+	margin-bottom: 0;
+}

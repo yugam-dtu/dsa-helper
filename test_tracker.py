@@ -212,7 +212,20 @@ def test_empty_and_timeout(client, monkeypatch):
 
 
 def test_worker(client, monkeypatch):
+    import codeforces
+
     data = register(client)
+    calls = []
+
+    def fake_fetch(db, handle):
+        calls.append(handle)
+        return []
+
+    monkeypatch.setattr(codeforces, "fetch", fake_fetch)
+    monkeypatch.setattr(codeforces, "CACHE_AGE", timedelta(0))
+    assert (
+        client.put("/me/codeforces", json={"handle": "worker_test"}).status_code == 200
+    )
     # Only expose this test's user to the worker, never other accounts.
     from sqlalchemy import event
 
@@ -233,6 +246,7 @@ def test_worker(client, monkeypatch):
     mock(monkeypatch, {}, 500)
     worker.tick()
     assert "1 new" in client.get("/me").json()["status"]
+    assert calls == ["worker_test", "worker_test"]
 
 
 def test_bad_handle(client, monkeypatch):
@@ -310,3 +324,123 @@ def test_embedded_worker(monkeypatch):
     with TestClient(app) as c:
         assert ran.wait(3)
         assert c.get("/health").status_code == 200
+
+
+def test_cf_link_and_cache(client, monkeypatch):
+    import codeforces
+
+    path = "/me/codeforces"
+    assert client.put(path, json={"handle": "student"}).status_code == 401
+    register(client)
+    assert client.get("/me").json()["codeforces"] is None
+    assert client.put(path, json={"handle": "../bad"}).status_code == 422
+    raw = {
+        "id": 10,
+        "problem": {"contestId": 20, "index": "B", "tags": ["dp"]},
+        "creationTimeSeconds": int(ago.timestamp()),
+        "verdict": "OK",
+        "author": {"private": "omitted"},
+    }
+    calls = []
+    waits = []
+    original = httpx2.get
+
+    def get(url, **kwargs):
+        if url != codeforces.URL:
+            return original(url, **kwargs)
+        calls.append(kwargs["params"])
+        return httpx2.Response(
+            200,
+            json={
+                "status": "OK",
+                "result": [
+                    raw,
+                    raw,
+                    dict(raw, id=11),
+                    dict(raw, id=12, verdict="WRONG_ANSWER"),
+                ],
+            },
+        )
+
+    monkeypatch.setattr(codeforces.httpx2, "get", get)
+    monkeypatch.setattr(codeforces.time, "sleep", waits.append)
+    result = client.put(path, json={"handle": "student"}).json()["codeforces"]
+    assert result["submissions"] == 3 and result["solved"] == 1
+    assert "rows" not in result
+    assert client.post("/sync").json()["codeforces"] == result
+    assert client.get("/practice").json()["problems"] == []
+    assert calls == [{"handle": "student", "from": 1, "count": 100}]
+    assert waits == [2]
+
+    def missing(*args, **kwargs):
+        return httpx2.Response(
+            400, json={"status": "FAILED", "comment": "handle: User not found"}
+        )
+
+    monkeypatch.setattr(codeforces.httpx2, "get", missing)
+    assert client.put(path, json={"handle": "missing"}).status_code == 404
+    assert client.get("/me").json()["codeforces"] == result
+    assert waits == [2, 2]
+    assert client.put(path, json={"handle": None}).json()["codeforces"] is None
+
+
+def test_cf_provider_isolation(client, monkeypatch):
+    import codeforces
+
+    register(client)
+    calls = []
+
+    def fetch(db, handle):
+        calls.append(handle)
+        if len(calls) == 2:
+            raise codeforces.CodeforcesError(503, "Offline")
+        return []
+
+    monkeypatch.setattr(codeforces, "fetch", fetch)
+    monkeypatch.setattr(codeforces, "CACHE_AGE", timedelta(0))
+    linked = client.put("/me/codeforces", json={"handle": "tester"}).json()[
+        "codeforces"
+    ]
+    mock(monkeypatch, {"submission": [row]})
+    r = client.post("/sync").json()
+    assert r["added"] == 1 and r["codeforces"]["error"] == "Offline"
+    assert r["codeforces"]["synced_at"] == linked["synced_at"]
+    mock(monkeypatch, {}, 500)
+    assert client.post("/sync").status_code == 503
+    assert len(calls) == 3
+    assert client.get("/me").json()["codeforces"]["error"] is None
+    register(client)
+    assert client.get("/me").json()["codeforces"] is None
+
+
+@pytest.mark.parametrize(
+    "status,body,expected",
+    [
+        (429, {}, 429),
+        (403, {}, 403),
+        (500, {}, 503),
+        (200, {"status": "OK", "result": [{}]}, 502),
+        (400, {"status": "FAILED", "comment": "Call limit exceeded"}, 429),
+    ],
+)
+def test_cf_bad_responses(status, body, expected):
+    import codeforces
+
+    with pytest.raises(codeforces.CodeforcesError) as exc:
+        codeforces.parse(httpx2.Response(status, json=body))
+    assert exc.value.code == expected
+
+
+def test_cf_concurrent_request_is_rejected(client):
+    from sqlalchemy import text
+
+    import codeforces
+
+    register(client)
+    with engine.begin() as conn:
+        conn.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"), {"key": codeforces.REQUEST_LOCK}
+        )
+        r = client.put("/me/codeforces", json={"handle": "busy"})
+        assert r.status_code == 429 and "busy" in r.text
+    assert client.get("/me").json()["codeforces"] is None

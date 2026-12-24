@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
+import codeforces
 import leetcode
 from database import Problem, User
 
@@ -44,13 +45,15 @@ def sync(db, user_id, automatic=False):
         db.rollback()
         return
     if user.sync_status.startswith("Rate limited") and user.next_sync > now:
-        db.rollback()
+        codeforces.sync_linked(db, user)
+        db.commit()
         raise leetcode.SyncError(429, "Rate limited. Wait until the next sync.")
     try:
         rows = leetcode.recent(user.leetcode)
     except leetcode.SyncError as exc:
         user.sync_status = str(exc)
         user.next_sync = now + timedelta(hours=1 if exc.code in (429, 502, 503) else 4)
+        codeforces.sync_linked(db, user)
         db.commit()
         raise
 
@@ -97,8 +100,14 @@ def sync(db, user_id, automatic=False):
         user.sync_status = warning + " " + user.sync_status
     elif warning:
         user.sync_status += warning
+    codeforces.sync_linked(db, user)
     db.commit()
-    return {"added": added, "received": len(rows), "message": user.sync_status}
+    return {
+        "codeforces": codeforces.summary(user),
+        "added": added,
+        "received": len(rows),
+        "message": user.sync_status,
+    }
 
 
 def activity(days, today):

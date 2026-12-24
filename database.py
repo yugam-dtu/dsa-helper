@@ -29,6 +29,9 @@ class User(Base):
     login: Mapped[str] = mapped_column(unique=True)
     password_hash: Mapped[str]
     leetcode: Mapped[str]
+    codeforces: Mapped[str | None]
+    cf_snapshot: Mapped[dict | None] = mapped_column(JSONB)
+    cf_error: Mapped[str | None]
     next_sync: Mapped[datetime] = mapped_column(index=True)
     stats: Mapped[dict | None] = mapped_column(JSONB)
     last_sync: Mapped[datetime | None]
