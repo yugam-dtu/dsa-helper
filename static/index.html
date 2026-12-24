@@ -3,19 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recall • DSA practice</title>
+<title>Recall · Your LeetCode review planner</title>
+<meta name="description" content="Turn public LeetCode activity into a daily review plan. Track hints, find less-practiced topics and space out your revisions.">
+<link rel="icon" href="/static/mark.svg">
 <link rel="stylesheet" href="/static/style.css">
 <script defer src="/static/app.js"></script>
 </head>
 <body>
-<header><strong><span>↻</span> Recall</strong><small>DSA PRACTICE</small><button id="logout" hidden>Sign out</button></header>
+<header><strong><img src="/static/mark.svg" width="36" height="36" alt="">Recall</strong>
+<nav id="nav"><a href="#method">How it works</a><a href="#questions">FAQ</a>
+<button id="login">Sign in</button></nav><button id="logout" hidden>Sign out</button></header>
 <main>
 <p id="notice" role="status"></p>
 <section id="welcome">
-<div><small>YOUR PRACTICE LOG</small>
-<h1>What should you<br>solve <em>again?</em></h1>
-<p>Bring in your latest 20 accepted submissions, flag the hints you needed and build a daily review list.</p></div>
-<form id="auth" class="card">
+<div id="hero"><div class="intro">
+<small>LEETCODE REVIEW PLANNER</small>
+<h1>Know what to<br>solve <em>again.</em></h1>
+<p>Turn your accepted problems into a daily practice plan. Revisit the ones that needed hints and find topics you’ve barely tried.</p>
+<div class="bar"><button id="begin" class="primary">Start practicing &nbsp; →</button><a href="#method">See how it works ↓</a></div>
+<p class="quiet">Only your public LeetCode username is needed for sync.</p>
+</div>
+<div class="sample">
+<div class="sheet">
+<div class="bar"><small>TRY A REVIEW</small><small>EXAMPLE</small></div>
+<h2>Two Sum</h2><p>Array &nbsp;·&nbsp; Hash Table</p>
+<div class="trace" aria-label="Two plus seven equals nine"><b>2</b><b>7</b><b>11</b><b>15</b><span>→ 9</span></div>
+<p>How did you solve it?</p>
+<div class="choices"><button id="hintDemo">Used a hint</button><button id="soloDemo" class="primary">Solved alone</button></div>
+<output id="demoResult" aria-live="polite">Choose a result to see your next review.</output>
+</div></div></div>
+<section id="method"><small>HOW IT WORKS</small><h2>From accepted to remembered.</h2>
+<div class="steps">
+<div><b>01 / Import</b><h3>Start with your solves</h3><p>Sync your last 20 accepted submissions. Add older problems by their LeetCode URL slug, like two-sum.</p></div>
+<div><b>02 / Reflect</b><h3>Make hints count</h3><p>Mark which problems needed a hint. Recall combines your ratings and public topic counts to suggest a place to start.</p></div>
+<div><b>03 / Review</b><h3>Space out practice</h3><p>Try the problem again without notes. Independent solves move the next review to 3, 7, 14 and 30 days. A hint brings it back tomorrow.</p></div>
+</div></section>
+<section id="questions"><small>FAQ</small><h2>Before you start</h2>
+<details><summary>Why use Recall alongside LeetCode?</summary><p>An accepted solution tells you the code passed. Recall tracks whether you could solve it independently and tells you when to try again.</p></details>
+<details><summary>What data does Recall use?</summary><p>Recall stores your tracker login, a password hash, public handle, practice history, topic totals and activity dates. A self-hosted alfa service reads public LeetCode data. Never share a LeetCode password or cookie here.</p></details>
+<details><summary>How often does it sync?</summary><p>About every four hours while the service is awake. Click Sync now for an earlier check. Public data can be cached, and private activity may be missing.</p></details>
+<details><summary>What counts toward a streak?</summary><p>Any public LeetCode submission on a UTC calendar day counts. A review recorded only in Recall won’t change the LeetCode streak.</p></details>
+</section>
+<footer>Recall · DSA practice <a href="https://github.com/yugam-dtu/dsa-tracker">GitHub ↗</a><a href="/docs">API guide ↗</a></footer>
+</section>
+<dialog id="access" aria-labelledby="mode">
+<button id="closeAuth" aria-label="Close">×</button>
+<p id="authError" role="alert"></p>
+<form id="auth">
 <h2 id="mode">Create an account</h2>
 <label>Tracker login<input required name="login" autocomplete="username" maxlength="50"></label>
 <label>Tracker password<input required type="password" name="password" autocomplete="new-password" minlength="10" maxlength="128" placeholder="At least 10 characters"></label>
@@ -24,7 +58,7 @@
 <button class="primary" id="submitAuth">Create account</button>
 <button type="button" id="toggle">I already have an account</button>
 </form>
-</section>
+</dialog>
 <section id="tracker" hidden>
 <div class="bar"><h1 id="greeting">Practice log</h1><button id="sync">↻ Sync now</button><button class="primary" id="add">+ Add problem</button></div>
 <details><summary id="account"></summary>

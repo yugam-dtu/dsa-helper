@@ -23,11 +23,20 @@ function on(id, event, action) {
 		e.preventDefault();
 		const button = e.submitter || e.currentTarget;
 		button.disabled = true;
-		el("notice").textContent = el("error").textContent = "";
+		el("notice").textContent =
+			el("error").textContent =
+			el("authError").textContent =
+				"";
 		try {
 			await action();
 		} catch (err) {
-			el(el("editor").open ? "error" : "notice").textContent = err.message;
+			el(
+				el("access").open
+					? "authError"
+					: el("editor").open
+						? "error"
+						: "notice",
+			).textContent = err.message;
 		} finally {
 			button.disabled = false;
 		}
@@ -52,6 +61,9 @@ on("auth", "submit", async () => {
 	token = (await api(signup ? "/signup" : "/login", "POST", fields))
 		.access_token;
 	el("auth").reset();
+	el("access").close();
+	el("nav").hidden = true;
+	window.scrollTo(0, 0);
 	el("tracker").hidden = el("logout").hidden = false;
 	el("welcome").hidden = true;
 	await refresh();
@@ -307,3 +319,20 @@ function renderInsights(info) {
 		node("p", item.reason, box);
 	}
 }
+
+function openAccount(create) {
+	if (signup !== create) el("toggle").click();
+	el("access").showModal();
+	el("auth").elements.login.focus();
+}
+on("login", "click", () => openAccount(false));
+on("begin", "click", () => openAccount(true));
+on("closeAuth", "click", () => el("access").close());
+on("hintDemo", "click", () => {
+	el("demoResult").textContent =
+		"Next review · Tomorrow. Try it without the hint.";
+});
+on("soloDemo", "click", () => {
+	el("demoResult").textContent =
+		"Next review · In 3 days. Another solo solve earns 7 days.";
+});
