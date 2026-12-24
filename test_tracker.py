@@ -445,3 +445,104 @@ def test_cf_concurrent_request_is_rejected(client):
         r = client.put("/me/codeforces", json={"handle": "busy"})
         assert r.status_code == 429 and "busy" in r.text
     assert client.get("/me").json()["codeforces"] is None
+
+
+def test_student_plan_and_deletion(client):
+    assert client.post("/preview", json={"leetcode": "demo"}).json()["topics"] == [
+        "Stack",
+        "Array",
+    ]
+    assert client.get("/recommendations").status_code == 401
+    data = register(client)
+    assert client.post("/pilot/comment", json={"message": "test"}).status_code == 403
+    assert client.post("/pilot").json()["joined"]
+    assert client.post("/pilot/comment", json={"message": "test"}).status_code == 200
+    picks = client.get("/recommendations").json()["problems"]
+    assert len(picks) == 5 and all(p["probability"] is None for p in picks)
+    for p, r in zip(
+        picks, ["solved", "needed_hint", "too_easy", "too_hard"], strict=False
+    ):
+        body = {"result": r, "problem": p["id"]}
+        assert client.post("/feedback", json=body).status_code == 200
+        assert client.post("/feedback", json=body).status_code == 409
+    assert len(client.get("/practice").json()["problems"]) == 2
+    assert (
+        client.request("DELETE", "/me", json={"password": "wrong"}).status_code == 403
+    )
+    assert (
+        client.request("DELETE", "/me", json={"password": data["password"]}).status_code
+        == 200
+    )
+    assert client.get("/me").status_code == 401
+
+
+def test_cf_picks(client, monkeypatch):
+    import codeforces
+    import recommend
+
+    register(client)
+    monkeypatch.setattr(codeforces, "fetch", lambda *_: [])
+    assert client.put("/me/codeforces", json={"handle": "demo"}).status_code == 200
+    catalog = [
+        {
+            "contestId": i,
+            "index": "A",
+            "tags": ["dp"],
+            "name": str(i),
+            "rating": 1000,
+            "type": "PROGRAMMING",
+        }
+        for i in range(1, 10)
+    ]
+    monkeypatch.setattr(
+        codeforces,
+        "history_and_catalog",
+        lambda *_: ([], [[1, 1000, 1]], {(1, "A")}, catalog),
+    )
+    monkeypatch.setattr(recommend, "predict", lambda *_: 0.6)
+    response = client.get("/recommendations").json()
+    assert response["topic"] == "dp"
+    assert len(response["problems"]) == 5
+    assert all(
+        p["probability"] == 0.6 and p["id"] != "cf:1:A" for p in response["problems"]
+    )
+    assert (
+        client.post(
+            "/feedback", json={"problem": "cf:2:A", "result": "solved"}
+        ).status_code
+        == 200
+    )
+    assert client.get("/recommendations").json()["problems"][0]["id"] == "cf:3:A"
+    assert not client.get("/practice").json()["problems"]
+    client.put("/me/codeforces", json={"handle": None})
+    assert not client.get("/practice").json()["ratings"]
+
+
+def test_no_forced_probability(monkeypatch):
+    from types import SimpleNamespace
+
+    import recommend
+
+    monkeypatch.setattr(recommend, "predict", lambda *_: 0.99)
+    pool = recommend.shortlist(
+        [],
+        [[1, 1000, 1]],
+        set(),
+        [
+            {
+                "contestId": 1,
+                "index": "A",
+                "tags": ["dp"],
+                "name": "X",
+                "rating": 1000,
+                "type": "PROGRAMMING",
+            }
+        ],
+        100,
+    )
+    assert pool[0][0]
+    result = recommend.plan(
+        SimpleNamespace(pilot=None, codeforces="a"),
+        [{"id": "cf:1:A", "topic": "dp", "probability": None}],
+    )
+    assert not result["problems"] and result["alternatives"]

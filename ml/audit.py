@@ -8,6 +8,40 @@ from datetime import UTC, datetime
 from .collect import BANDS, ROOT, STAGES, START, band, read
 
 WEEK = 7 * 86400
+VALIDATION = int(datetime(2026, 1, 1, tzinfo=UTC).timestamp())
+TEST = int(datetime(2026, 7, 1, tzinfo=UTC).timestamp())
+PARTS = ("train", "validation", "test", "gap")
+
+
+def period(first):
+    """Assign a mature example. The inclusive outcome must end before the next split."""
+    for boundary, name in [(VALIDATION, "train"), (TEST, "validation")]:
+        if first < boundary:
+            return name if first + WEEK < boundary else "gap"
+    return "test"
+
+
+def check_extension(cohort, previous, size):
+    if cohort["cutoff"] != previous["cutoff"]:
+        raise ValueError("Snapshot cutoff changed")
+    if len(previous["users"]) != size or cohort["users"][:size] != previous["users"]:
+        raise ValueError("Earlier sample changed")
+
+
+def print_split(total):
+    print("## Chronological split before training\n")
+    print(
+        "Validation starts 1 January 2026 UTC. Testing starts 1 July 2026 UTC. "
+        "The gap row contains examples excluded because their seven-day windows touch or cross a boundary.\n"
+    )
+    print("| Period | Users with examples | Examples |")
+    print("|---|---:|---:|")
+    for part in PARTS:
+        print(f"| {part.title()} | {total[part + '_users']:,} | {total[part]:,} |")
+    print(
+        "\nA user may appear in multiple periods. Each example appears once. "
+        "These counts precede any model-specific feature checks.\n"
+    )
 
 
 def summarize(rows, ratings, cutoff):
@@ -38,6 +72,9 @@ def summarize(rows, ratings, cutoff):
         if any(v in (None, "TESTING") for _, v in attempts):
             counts["pending"] += 1
             continue
+        part = period(first)
+        counts[part] += 1
+        counts[part + "_users"] = 1
         counts["eligible"] += 1
         counts["first_ok"] += verdict == "OK"
         counts["solved"] += any(v == "OK" for _, v in attempts)
@@ -54,6 +91,9 @@ def audit(root, target):
     users = cohort["users"]
     if len(users) != target or len({u[0] for u in users}) != target:
         raise ValueError("Incomplete or duplicate sample")
+    for prior in STAGES:
+        if prior < target:
+            check_extension(cohort, read(root / f"cohort-{prior}.gz"), prior)
     groups = [Counter() for _ in BANDS]
     for key, rating, when in users:
         if when >= START or int(key.split("-")[0]) != band(rating):
@@ -67,6 +107,8 @@ def audit(root, target):
         )
         group.update(summarize(read(folder / "submissions.gz"), ratings, cutoff))
     total = sum(groups, Counter())
+    if target in STAGES and any(g["users"] != target // len(groups) for g in groups):
+        raise ValueError("Unequal sampling groups")
     print(f"# Codeforces data check for {target:,} users\n")
     print(
         f"Snapshot cutoff was {datetime.fromtimestamp(cutoff, UTC):%Y-%m-%d %H:%M:%S UTC}. "
@@ -87,6 +129,9 @@ def audit(root, target):
             "Always predicting success would get that same share correct while failing to identify anyone who struggled. "
             "This is why we will measure ranking and calibration."
         )
+    if target > STAGES[0]:
+        print("\nPrevious samples and their snapshot cutoff were preserved.\n")
+        print_split(total)
     print(f"""
 The cache contains {total["submissions"]:,} individual programming submissions and {total["rating_updates"]:,} rating updates.
 There were {sum(cohort["missing"].values()):,} unavailable handles replaced within their groups,

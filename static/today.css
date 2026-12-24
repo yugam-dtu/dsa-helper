@@ -1,0 +1,157 @@
+.preview {
+	padding-top: 18px;
+	border-top: 1px solid #cdd6ca;
+	margin-top: 22px;
+}
+.preview > div,
+.actions,
+.dailyhead,
+.bars {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.preview input {
+	min-width: 0;
+	flex: 1;
+	width: 160px;
+}
+.preview > div {
+	margin: 8px 0;
+}
+.preview span {
+	padding: 4px 10px;
+	border-radius: 20px;
+	background: #d6ebda;
+	font-size: 14px;
+}
+.daily {
+	margin: 16px 0 26px;
+	background: #123f34;
+	color: white;
+	padding: clamp(16px, 3vw, 34px);
+	border-radius: 24px;
+}
+.daily .dailyhead {
+	align-items: center;
+	justify-content: space-between;
+	gap: 22px;
+	margin-bottom: 20px;
+}
+.daily h2 {
+	font-size: clamp(40px, 5vw, 64px);
+	margin: 8px 0;
+}
+.daily p {
+	font-size: 14px;
+	color: #d0e5d9;
+	margin: 10px 0;
+}
+.daily small {
+	color: #c2eacb;
+}
+.daily details {
+	padding: 12px 0;
+	border-color: #ffffff38;
+}
+.daily details summary,
+.daily details label {
+	color: inherit;
+}
+.daily textarea {
+	display: block;
+	font: inherit;
+	width: 100%;
+	max-width: 520px;
+	min-height: 100px;
+	border-radius: 10px;
+	margin: 10px 0;
+	padding: 12px;
+}
+.daily form {
+	display: block;
+}
+.daily form input {
+	margin: 10px 0;
+	max-width: 320px;
+}
+.daily a {
+	color: #c4ff9e;
+}
+.tasks {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+.tasks article {
+	background: #fffef7;
+	color: #17382f;
+	border-radius: 16px;
+	display: flex;
+	flex-direction: column;
+	padding: 20px;
+	overflow-wrap: anywhere;
+}
+.tasks article:first-child {
+	background: #e3f6c8;
+}
+.tasks h3 {
+	font-size: 21px;
+	line-height: 1.2;
+	letter-spacing: -0.03em;
+	margin: 13px 0;
+}
+.tasks details,
+.tasks p,
+.tasks small,
+.tasks a {
+	color: #214d3f;
+}
+.tasks details {
+	border: none;
+	font-size: 14px;
+}
+.tasks .actions {
+	margin-top: auto;
+}
+.tasks button {
+	font-size: 13px;
+	padding: 10px;
+	flex: 1 0 42%;
+	min-height: 44px;
+}
+.tasks button:first-child {
+	background: #155c43;
+	color: white;
+}
+.bars {
+	flex-wrap: nowrap;
+	align-items: end;
+	gap: 9px;
+	font-size: 11px;
+	margin-top: 4px;
+}
+.bars > div {
+	text-align: center;
+	flex: 1;
+}
+.bars i {
+	display: block;
+	border-radius: 4px;
+	background: #b1f596;
+	margin: 3px 0;
+}
+@media (max-width: 850px) {
+	.tasks {
+		grid-template-columns: 1fr;
+	}
+	.trend {
+		width: 100%;
+	}
+	.daily .tasks article {
+		padding: 17px;
+	}
+	.daily form input {
+		width: 100%;
+	}
+}

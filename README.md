@@ -33,23 +33,17 @@ After signing in, expand **Connect Codeforces** and save a public handle.
 Recall reads the latest 100 public submissions through the official API.
 **Sync now** and scheduled checks update both providers. The snapshot is
 cached for five minutes. Unlink to remove it. These counts are separate
-from LeetCode reviews. Prediction models have not been trained yet.
-[Read the implementation notes](NOTES.md#milestone-11--connect-a-codeforces-account).
+from LeetCode reviews.
 
-### Codeforces research pilot
+## Today and the student pilot
 
-[Read the 200-user report](docs/codeforces-200.md) · [Study design and tests](NOTES.md#milestone-12--codeforces-data-pilot)
+Preview your least-practiced LeetCode topics before signup. After signing in, **Today** shows one due review when available and up to two fresh practice problems. Open **Why this problem?** when you want a topic hint. Record how it went, see your weekly chart, or join the first ten volunteers under **Student pilot**. We ask what confused you. Please leave private information out of feedback.
 
-We’re checking whether public history can help choose a new problem. The first step counts how often someone gets accepted within seven days of their first visible submission. Existing review reminders stay separate.
+Codeforces estimates are experimental. The model uses historical ratings and practice patterns. It rarely produces five trustworthy matches in the 50–70% range. Recall lists unscored alternatives separately. LeetCode suggestions use topic rules. Review dates always follow the existing schedule.
 
-Run these commands from the project folder with the project environment installed. The first downloads public data and resumes from a private cache. The second prints aggregate results.
+**[Model results and calibration](docs/results.md)** · [Pilot data](docs/codeforces-200.md) · [2,000-user audit](docs/codeforces-2000.md) · [Training instructions](NOTES.md#milestone-14--measuring-the-recommender)
 
-```sh
-.venv/bin/python -m ml.collect --users 200
-.venv/bin/python -m ml.audit --users 200
-```
-
-The planned model comparisons use 2,000, 5,000 and 10,000 users. The pilot measures data coverage only.
+For UI changes, run `cd ui && npm ci && npm run build`. The compiled React assets ship with FastAPI. Use **Delete account and data** to remove your tracker account. See [pilot operations](NOTES.md#milestone-15--student-pilot) for retention definitions, backups and limitations.
 
 ## How a review works
 
@@ -72,7 +66,7 @@ Subsequent independent reviews extend the gap to **7, 14 and 30 days**. A hint r
 | Easy, Medium and Hard | Shows the public profile totals separately from overlapping skill tags |
 | Seven-day calendar | Counts consecutive UTC days with public submissions, including failed attempts |
 
-The recommendations use explicit rules. There's no trained model and no hidden mastery score. The [walkthrough in NOTES.md](NOTES.md) includes examples, trade-offs, debugging notes and exercises.
+LeetCode reviews use explicit rules. A trained model estimates seven-day success for new Codeforces problems. The [walkthrough in NOTES.md](NOTES.md) includes examples, trade-offs, debugging notes and exercises.
 
 ## Under the hood
 

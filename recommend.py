@@ -1,0 +1,174 @@
+"""Keep suggestions for unseen problems separate from the review queue."""
+
+import re
+from collections import Counter
+from datetime import UTC, datetime
+
+import codeforces
+import practice
+from ml.features import examples, position
+from ml.predict import load, predict
+
+TOPICS = {
+    "array": "two-sum contains-duplicate move-zeroes product-of-array-except-self best-time-to-buy-and-sell-stock",
+    "string": "valid-anagram valid-palindrome longest-common-prefix group-anagrams isomorphic-strings",
+    "binary search": "binary-search search-insert-position first-bad-version search-in-rotated-sorted-array find-minimum-in-rotated-sorted-array",
+    "tree": "maximum-depth-of-binary-tree invert-binary-tree same-tree binary-tree-level-order-traversal balanced-binary-tree",
+    "dynamic programming": "climbing-stairs house-robber coin-change unique-paths longest-increasing-subsequence",
+    "graph": "number-of-islands clone-graph course-schedule flood-fill rotting-oranges",
+    "stack": "valid-parentheses min-stack daily-temperatures evaluate-reverse-polish-notation next-greater-element-i",
+    "linked list": "reverse-linked-list merge-two-sorted-lists linked-list-cycle middle-of-the-linked-list palindrome-linked-list",
+    "hash table": "ransom-note happy-number word-pattern longest-consecutive-sequence intersection-of-two-arrays",
+    "two pointers": "squares-of-a-sorted-array reverse-string container-with-most-water remove-duplicates-from-sorted-array 3sum",
+}
+
+
+def topic_order(stats, rows):
+    weak = [w["topic"] for w in practice.weak_topics(rows)]
+    tags = sorted(
+        (t["problemsSolved"], t["tagName"])
+        for group in (stats or {}).get("skills", {}).values()
+        for t in group
+    )
+    return list(dict.fromkeys(weak + [name for _, name in tags]))
+
+
+def leetcode_choices(user, rows):
+    order = topic_order(user.stats, rows)
+    known = {p.slug for p in rows}
+    choices = []
+    for name in [*order, *TOPICS]:
+        key = next(
+            (
+                k
+                for k in TOPICS
+                if k == name.lower().removesuffix("s") or k == name.lower()
+            ),
+            None,
+        )
+        if not key:
+            continue
+        for slug in TOPICS[key].split():
+            if slug in known:
+                continue
+            known.add(slug)
+            choices.append(
+                {
+                    "id": "lc:" + slug,
+                    "title": slug.replace("-", " ").title(),
+                    "topic": key,
+                    "url": f"https://leetcode.com/problems/{slug}/",
+                    "probability": None,
+                    "reason": (
+                        "A hint or low topic count put this on your practice list."
+                        if name in order
+                        else "A starter problem outside your practice log."
+                    ),
+                }
+            )
+    return choices
+
+
+def shortlist(rows, ratings, seen, catalog, now):
+    scores = {
+        int(x[1]): predict(x, load())
+        for _, x, _ in examples(rows, ratings, now, range(27))
+    }
+    rating = next((r[1] for r in reversed(ratings) if r[0] < now), 1000)
+    pool = []
+    for p in catalog:
+        contest, index = p.get("contestId"), p.get("index", "")
+        if (
+            not isinstance(contest, int)
+            or not re.fullmatch("[A-Z][0-9]?", index)
+            or (contest, index) in seen
+        ):
+            continue
+        if (
+            p.get("type") != "PROGRAMMING"
+            or not p.get("rating")
+            or not p.get("tags")
+            or "*special" in p["tags"]
+        ):
+            continue
+        distance = abs(p["rating"] - max(800, rating))
+        if distance > 400:
+            continue
+        prob = scores.get(position(index))
+        matched = prob is not None and 0.5 <= prob <= 0.7
+        pool.append((not matched, distance, contest, index, p, prob))
+        seen.add((contest, index))
+    return sorted(pool, key=lambda t: t[:4])
+
+
+def cf_choices(db, user):
+    snap = user.cf_snapshot or {}
+    now = datetime.now(UTC)
+    if (
+        snap.get("picks") is not None
+        and (now - datetime.fromisoformat(snap["picked_at"])).total_seconds() < 3600
+    ):
+        return snap["picks"]
+    rows, ratings, seen, catalog = codeforces.history_and_catalog(db, user.codeforces)
+    pool = shortlist(rows, ratings, seen, catalog, int(now.timestamp()))
+    solved = {
+        (r["problem"]["contestId"], r["problem"]["index"])
+        for r in snap.get("rows", [])
+        if r["verdict"] == "OK"
+    }
+    trouble = Counter(
+        tag
+        for r in snap.get("rows", [])
+        if (r["problem"]["contestId"], r["problem"]["index"]) not in solved
+        for tag in r["problem"]["tags"]
+    )
+    picks = []
+    for fallback, distance, c, i, p, prob in pool:
+        tag = max(p["tags"], key=lambda t: trouble[t])
+        why = (
+            f"{trouble[tag]} recent submissions on still-open problems tagged {tag}."
+            if trouble[tag]
+            else f"Practice {tag} at rating {p['rating']}."
+        )
+        picks.append(
+            {
+                "id": f"cf:{c}:{i}",
+                "topic": tag,
+                "title": p["name"],
+                "url": f"https://codeforces.com/problemset/problem/{c}/{i}",
+                "reason": why
+                + (
+                    " Chosen by rating proximity."
+                    if fallback
+                    else f" The model uses your prior results and problem position {i}."
+                ),
+                "probability": None if fallback else prob,
+                "distance": distance,
+            }
+        )
+    picks.sort(
+        key=lambda p: (p["probability"] is None, -trouble[p["topic"]], p["distance"])
+    )
+    result = [p for p in picks if p["probability"] is not None][:40] + [
+        p for p in picks if p["probability"] is None
+    ][:40]
+    user.cf_snapshot = {**snap, "picks": result, "picked_at": now.isoformat()}
+    db.commit()
+    return result
+
+
+def plan(user, choices):
+    feedback = (user.pilot or {}).get("ratings", {})
+    unseen = [p for p in choices if p["id"] not in feedback]
+    model = [p for p in unseen if p["probability"] is not None][:5]
+    rules = [p for p in unseen if p["probability"] is None][:5]
+    primary = model if user.codeforces else rules
+    return {
+        "source": "codeforces" if user.codeforces else "leetcode",
+        "topic": next((p["topic"] for p in primary + rules), None),
+        "problems": primary,
+        "alternatives": rules if user.codeforces else [],
+        "notice": "Experimental seven-day estimates. The 50–70% range is uncertain. Any extra picks use rating proximity."
+        if user.codeforces
+        else "Topic rules only. Problems missing from your log may already be solved on LeetCode.",
+    }

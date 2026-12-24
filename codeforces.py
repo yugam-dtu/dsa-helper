@@ -136,3 +136,82 @@ def summary(user):
         "window": WINDOW,
         "error": user.cf_error,
     }
+
+
+def request(db, method, **params):
+    if not db.scalar(
+        text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": REQUEST_LOCK}
+    ):
+        raise CodeforcesError(429, "Codeforces is busy. Try again shortly.")
+    try:
+        response = httpx2.get(
+            "https://codeforces.com/api/" + method,
+            params=params,
+            timeout=15,
+            trust_env=False,
+        )
+        body = response.json()
+        if (
+            response.status_code != 200
+            or not isinstance(body, dict)
+            or body.get("status") != "OK"
+        ):
+            parse(response)
+            raise ValueError
+        return body["result"]
+    except (ValueError, KeyError, httpx2.HTTPError) as exc:
+        raise CodeforcesError(
+            503, "Codeforces data unavailable. Try again later."
+        ) from exc
+    finally:
+        time.sleep(2.05)
+
+
+_catalog = None
+
+
+def history_and_catalog(db, handle):
+    """Transient full public history. Only the resulting shortlist is cached."""
+    from ml.collect import compact
+
+    global _catalog
+    try:
+        seen = set()
+        rows = {}
+        for offset in range(1, 100001, 10000):
+            page = request(
+                db, "user.status", handle=handle, **{"from": offset, "count": 10000}
+            )
+            if not isinstance(page, list):
+                raise TypeError
+            for row in page:
+                problem = row["problem"]
+                seen.add((problem.get("contestId"), problem["index"]))
+                record = compact(row, handle)
+                if record:
+                    rows[record[0]] = record
+            if len(page) < 10000:
+                break
+        else:
+            raise CodeforcesError(
+                422, "History exceeds the current 100,000 submission limit."
+            )
+        ratings = sorted(
+            [r["ratingUpdateTimeSeconds"], r["newRating"], r["contestId"]]
+            for r in request(db, "user.rating", handle=handle)
+        )
+        if not _catalog or time.monotonic() - _catalog[0] > 21600:
+            problems = request(db, "problemset.problems")["problems"]
+            if not isinstance(problems, list) or not problems:
+                raise ValueError
+            _catalog = (time.monotonic(), problems)
+        return (
+            sorted(rows.values(), key=lambda r: (r[1], r[0])),
+            ratings,
+            seen,
+            _catalog[1],
+        )
+    except (KeyError, ValueError, TypeError, IndexError) as exc:
+        raise CodeforcesError(
+            502, "Incomplete Codeforces history. No predictions made."
+        ) from exc

@@ -32,6 +32,9 @@ class User(Base):
     codeforces: Mapped[str | None]
     cf_snapshot: Mapped[dict | None] = mapped_column(JSONB)
     cf_error: Mapped[str | None]
+    pilot: Mapped[dict | None] = mapped_column(JSONB)
+    joined_at: Mapped[datetime | None]
+    returned_day7: Mapped[bool | None]
     next_sync: Mapped[datetime] = mapped_column(index=True)
     stats: Mapped[dict | None] = mapped_column(JSONB)
     last_sync: Mapped[datetime | None]

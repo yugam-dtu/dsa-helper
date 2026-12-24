@@ -892,3 +892,132 @@ The sampling test initially expected the contest response order of handle, time,
 ### Pilot verification
 
 On the arm64 Mac the collector logged 403 calls including the three contest lists. The shortest recorded interval was 2.05058 seconds. Repeating the command used zero new calls. All 200 sampling ratings and timestamps matched the corresponding histories. The 8.2 MB cache held 218,245 submissions and 9,985 rating updates. Of 200 people, 188 contributed 31,557 eligible examples. There were 29,248 successes and 2,309 failures. The remaining 12 people had no eligible example. Another 128 user–problem pairs were too recent to label. All 34 project tests passed. We cannot verify invisible attempts, historical verdict changes or performance on new students. The 92.7% solve rate makes raw accuracy misleading. No model was trained in this step.
+
+## Milestone 13 — Scaling to 2,000 users
+
+### What changes and why
+
+We keep the same 200 people and add 1,800 from the original shuffled lists. Each of five rating groups grows from 40 to 400 people. Keeping the original sample helps us see how much evidence we gain as the dataset grows. Drawing a fresh sample could change both the people and the amount of data at the same time. The roster came from historical rated contests, so the results may still differ for a student who has never competed.
+
+### How to repeat this step
+
+Run from the project directory on the Mac after the 200-user pilot.
+
+```sh
+caffeinate -i .venv/bin/python -u -m ml.collect --users 2000
+.venv/bin/python -m ml.audit --users 2000
+.venv/bin/python -m pytest ml -q -W error
+./local.sh test
+```
+
+The first command uses the same collector and HTTP client. macOS provides `caffeinate -i` to prevent idle sleep while the command runs. Closing a laptop lid can still interrupt it. On Linux omit `caffeinate -i`. Python’s `-u` shows progress without buffering. Run the same command after interruption. It reads completed pages before making requests. Starting concurrent collectors would violate the intended request spacing.
+
+### What each change does
+
+- **`ml/audit.py`** checks the larger sample against every smaller saved sample. `check_extension` compares the original ordered user keys, sampling ratings, dates and the cutoff. A change raises an error before printing the report. Equal group sizes are checked separately. A matching head count alone could hide a swap.
+- **`period(first)`** assigns a mature example using only its first submission time. UTC dates avoid daylight saving differences. Validation starts at midnight on 1 January 2026. Test starts at midnight on 1 July 2026. These fixed boundaries let us repeat the experiment at 5,000 and 10,000 users. A random split could put later submissions into training while evaluating earlier ones.
+- **`print_split`** counts examples and contributing users in each period. The same user can be in more than one period. Our question concerns future problems for users with history. Holding out entire people answers a different question about brand-new users. We should evaluate that separately before promising results for beginners.
+- **`ml/test_collect.py`** uses pytest’s `parametrize` to run one boundary test for both dates. Tests also simulate changed users, a changed cutoff, and immediate successes in the gap. The existing Python libraries are enough for counting and date arithmetic. A dataframe library would add a dependency without simplifying this one-user-at-a-time check.
+
+### Why a gap is necessary
+
+A user submits on 25 December 2025 at midnight UTC. Their seven-day outcome can include a solve exactly at midnight on 1 January. At that instant validation has already started. The rule `first + WEEK < boundary` keeps this example out of training. An attempt one second earlier would finish its window in time. Apply the rule even to immediate successes so that the choice to keep an example never depends on its answer.
+
+```mermaid
+flowchart LR
+ A[First visible submission] --> B{Seven days observed?}
+ B -->|No| C[Leave out]
+ B -->|Yes| D{Window touches next period?}
+ D -->|Yes| E[Gap]
+ D -->|No| F[Assign by first submission date]
+ F --> G[Train]
+ F --> H[Validation]
+ F --> I[Test]
+```
+
+Use training data to fit the model, validation data to choose settings, and the test period to measure the chosen model. Freeze the evaluation population for comparisons across sizes. This audit only counts examples. Future feature generation must still check when each input was available.
+
+### Interview practice
+
+- **Can the same person appear in training and testing?** Yes, when evaluating future attempts for returning users and respecting time order.
+- **Why count users as well as attempts?** A few frequent submitters can dominate an attempt-level result.
+- **Does a time split prevent every leak?** No. Current ratings, revised tags and future verdicts could still leak into historical features.
+
+**Your exercise.** Add an assertion to `test_split_boundaries` for `period(boundary + 1)`. Predict which group it belongs to, then run the offline tests.
+
+### Verification and fixes
+
+The [2,000-user audit](docs/codeforces-2000.md) found 2,326,759 retained submissions. All original users, rating anchors and the cutoff matched. One user–problem pair had an unresolved verdict, 1,272 were too recent and 6,139 touched date boundaries. We excluded them. The remaining 367,085 rows split into 268,066 training, 59,509 validation and 39,510 test examples. Membership and cutoff checks now stop the report if a sample changes.
+
+## Milestone 14 — Measuring the recommender
+
+### How to reproduce it
+
+Install the project requirements first. The Mac uses native arm64 wheels and CPU training. Homebrew’s OpenMP runtime lets LightGBM share work across CPU cores. The web process can run without it.
+
+```sh
+brew install libomp
+.venv/bin/python -m pip install --only-binary=:all: -r ml/requirements.txt
+.venv/bin/python -m ml.train --users 2000
+.venv/bin/python -m ml.report > docs/results.md
+```
+
+Repeat collection, audit and training at 5000 and 10000. Keep the same roster, cutoff and source versions. Training writes private model files to `.cf-data/`. The published compact tree file in `ml/model.json` comes from the 2,000-user run. A larger model should earn deployment through an independent check. Repeated comparisons on one test period make it less useful for future tuning.
+
+### What is inside
+
+- **`ml/requirements.txt`** keeps numerical packages out of FastAPI. NumPy stores dense numbers, SciPy supplies numerical routines used by scikit-learn, and scikit-learn fits linear models, scales columns and measures predictions. LightGBM fits small trees. Threadpoolctl limits numerical parallelism. We use four CPU threads. GPUs and a deep network would add setup for a small table of numeric features.
+- **`ml/features.py`** reads one sorted account at a time. A moving cursor admits a past outcome only when its entire seven-day window ended strictly before the next attempt. Binary search finds ratings published strictly earlier. We never use the target verdict, runtime, language or next submission as inputs. A rejudge of historical data is still possible. Training rows are assembled into compact float32 arrays. The learner fits the selected rows in memory. It is not an incremental trainer.
+- The nine features are prior rating, position letter as a number, log of one plus mature attempt count, historical success fraction, last 20 success fraction, log of one plus count at this letter, success at this letter, days since the last mature attempt capped at 365 and rating change over up to five updates. We add one pretend win and one pretend loss to smooth small fractions. Log counts reduce the influence of exceptionally active accounts. The letter is visible before opening the problem. Difficulty differs between divisions, so this proxy is imperfect.
+- **`ml/train.py`** first fits a sigmoid to the prior user rating alone. This is a reproducible baseline. An Elo-style gap would require a trusted historical problem rating. Logistic regression then learns a weighted sum of all standardized features and maps it to a probability. Scaling is fitted only on training data. LightGBM adds 120 small trees of up to 15 leaves to capture interactions such as a different effect of position for different experience levels. Settings were fixed for comparison.
+- For all three, a separate logistic curve maps raw scores to probabilities on validation examples. This is called Platt scaling. It uses two parameters. An isotonic curve would be more flexible but can become unstable in sparse ranges. Test data never fits this curve. Previously observed outcomes can inform later examples after seven days, as in a running app. The rating and model coefficients stay separate. Ratings can change while the fitted model stays fixed.
+- **`ml/predict.py`** follows numeric tree branches, sums leaf scores and applies the validation curve. Plain JSON avoids loading executable pickle files and installing the training stack on Railway. The training script compares the small evaluator against native LightGBM on every 37th test row. **`ml/test_features.py`** checks future corrections, same-second ratings, immature history and equality between online and offline feature construction.
+- **`ml/report.py`**, **`docs/metrics-*.json`** and **[the comparison](docs/results.md)** give reproducible results. AUC is the chance a random success ranks above a random failure, with ties counting half. Log loss punishes confident wrong predictions. ECE compares average predictions to actual outcomes by probability band. A lower ECE can hide a bad band. We also average loss per person to avoid letting frequent competitors dominate every metric. Calibration and test rows stay fixed to the first 2,000 people across runs.
+
+### What broke
+
+The Mac lacked OpenMP. Installing libomp enabled the arm64 wheel. A scikit-learn warning identified a deprecated regularization setting. Switching from C to its reciprocal alpha produced the same scores. The 2,000-user LightGBM model improves AUC and ordinary log loss over rating alone. Only 63 test examples landed at 50–70% and 51 succeeded. A plausible reason is that participants choose problems they expect to solve. Difficulty information is coarse and very few difficult attempts remain in this band. A useful follow-up is to measure errors by division and validate on a later student sample. Do not rescale scores just to fill five slots.
+
+**Quiz.** Why could a model with excellent average calibration mislead a user who asks for a 60% problem?
+
+**Exercise.** In `ml/test_features.py` add a third future rating and show the first training row is unchanged.
+
+## Milestone 15 — Student pilot
+
+### Product decisions
+
+Students discussing [review habits](https://www.reddit.com/r/leetcode/comments/1bu8xwb/) describe forgetting previous solves. A [Codeforces discussion](https://www.reddit.com/r/codeforces/comments/1p9nszr/how_to_hide_tags_when_upsolving_a_question/) explains how tags can spoil practice. These are anecdotes. We kept a single due review visible and hid reasons and focus tags behind a disclosure. Direct pilot feedback is still needed. We do not collect contact details from those threads.
+
+```mermaid
+flowchart TD
+ A[React preview] --> B[FastAPI preview]
+ B --> C[Public LeetCode skill totals]
+ D[Signed-in Today page] --> E[Due review from PostgreSQL]
+ D --> F[Recommendations]
+ F --> G[LeetCode rules]
+ F --> H[Codeforces public history and catalog]
+ H --> I[Remove attempted problems]
+ I --> J[Score by position with prior history]
+ J --> K[Up to five experimental matches and separate alternatives]
+ D --> L[Feedback and optional pilot comment]
+ L --> M[Same authenticated PostgreSQL account]
+```
+
+### Files, decisions and alternatives
+
+- **`ui/today.jsx`** uses React components for Preview, Today, Progress, Pilot and DeleteAccount. State stores pending requests and results. An effect updates suggestions when the linked account changes. Existing **`static/app.js`** supplies the authenticated request helper, memory-only token and refresh. **`static/index.html`** mounts those components alongside the existing practice log. This avoids rewriting working login and editor flows. **`static/today.css`** stacks the daily cards on a phone. The chart counts logged LeetCode solves by UTC date. The streak uses public submission days and has a different meaning.
+- **`ui/package.json`** declares React, React DOM and esbuild. **`ui/package-lock.json`** records exact package versions. Build with `cd ui && npm ci && npm run build`. **`static/today.js`** and its license notice are generated. Edit the JSX and rebuild. Serving local assets removes the need for a second web host. **`.gitignore`** excludes installed modules. **`Dockerfile`** and **`.dockerignore`** include the model package but omit the private data cache.
+- **`leetcode.py`** calls the self-hosted service to preview public solve counts and topic totals. No account is saved. Low counts suggest low exposure and cannot establish low skill. **`codeforces.py`** reads [public submissions, rating changes and the problem catalog](https://codeforces.com/apiHelp/methods#problemset.problems) under the existing database request lock. Full history is transient. The app keeps a bounded shortlist for one hour and clears it on snapshot replacement. The public catalog is cached for six hours. The latest 100 submissions alone cannot reliably exclude older solves. Over 100,000 submissions triggers an explicit limit.
+- **`recommend.py`** removes attempted contest/index pairs, considers current catalog ratings within 400 of the user’s rating (floor 800), and prioritizes tags on recent unresolved problems. The current rating filters candidates only. For an unrated account we use 1,000 as a starting point for rules. Only actual model scores in the requested band enter the probability list. Other options carry no probability. For LeetCode the curated list prioritizes hints and low counts and skips known solved slugs. Private or old unlogged solves may still appear. The Today page takes two new picks and at most one due review. No due review means rest until the next due date.
+- **`main.py`** adds preview, recommendations, problem feedback, voluntary pilot enrollment and a short comment. Sign in with the existing JWT. A database lock prevents two people taking the tenth place together. Feedback hides rated picks. Solved or solved-with-hint LeetCode picks enter the review schedule. Codeforces feedback stays separate. Difficulty buttons record subjective difficulty. They do not retrain the classifier automatically. Deletion rechecks the tracker password then deletes owned problems and the account together. Backups can retain earlier copies until expiry.
+- **`database.py`** and **`migrations/versions/040_pilot.py`** add nullable signup time, return flag and JSONB feedback. Existing users have unknown signup dates. PostgreSQL JSONB keeps the small pilot simple. A separate event table would make sense for detailed analytics. **`ops/retention.sql`** counts accounts opening the practice dashboard exactly seven UTC calendar days after signup. It excludes unfinished day-seven windows and deleted accounts. A second query reads pilot comments privately. Never publish raw comments.
+- **`ops/backup.sh`** creates a restricted PostgreSQL archive and checks its directory with pg_restore. Supply PGHOST, PGDATABASE, PGUSER, credentials via .pgpass and a private BACKUP_DIR outside Git. Test a restore into an empty scratch database with `pg_restore -e -d scratch file.dump`. Archive checks alone do not prove recoverability. The script needs a scheduler and secure storage to protect production. Railway received the schedule and manual backup requests but returned INVALID_ARGUMENT for both. No paid plan change was made.
+- **`test_tracker.py`** checks anonymous preview, authenticated picks, filtering, rating buttons, pilot feedback, deletion and unlinked data. The app logs service failures using route templates and response codes. Avoid printing handles, request bodies, tokens and passwords. Railway captures server output.
+
+### What we checked
+
+A local dump restored into a separate database with schema revision 040_pilot. The retention query correctly found no eligible accounts in the empty test database. Headless Chrome exercised preview, signup and feedback with mock responses at 375 and 1280 pixels. No horizontal overflow was detected. Mocked UI tests cannot measure a live provider’s latency. Ten volunteers have not yet been confirmed.
+
+**Quiz.** Why exclude accounts that have not finished their seventh day from the return rate?
+
+**Exercise.** Change the wording of the two empty states in Today so a beginner understands the difference between no review due and no new pick. Rebuild the bundle and ask me to check it.

@@ -99,6 +99,7 @@ async function refresh() {
 	showCodeforces(me.codeforces);
 	el("status").textContent = me.status + " Next sync: " + date(me.next_sync);
 	data = await api("/practice");
+	window.showToday?.(me, data);
 	render();
 }
 
@@ -376,6 +377,7 @@ async function saveCodeforces(handle) {
 	el("cfSave").disabled = el("cfClear").disabled = true;
 	try {
 		const me = await api("/me/codeforces", "PUT", { handle });
+		await refresh();
 		el("cfForm").elements.handle.value = me.codeforces?.handle || "";
 		showCodeforces(me.codeforces);
 		feedback.textContent = handle

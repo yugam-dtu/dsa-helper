@@ -229,7 +229,10 @@ def main():
     os.umask(0o077)
     ROOT.mkdir(exist_ok=True)
     with (ROOT / "collector.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            parser.error("A collector is running. Use ml.audit for a completed sample.")
         for prior in STAGES[: STAGES.index(args.users)]:
             if not (ROOT / f"cohort-{prior}.gz").exists():
                 parser.error(f"Complete the {prior}-user sample first.")

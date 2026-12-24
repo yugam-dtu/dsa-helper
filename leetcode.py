@@ -144,3 +144,13 @@ def profile_stats(username):
         }
     except (ValueError, TypeError, OverflowError, OSError) as exc:
         raise SyncError(502, "Invalid public skill or calendar data.") from exc
+
+
+def preview_stats(handle):
+    try:
+        return {
+            "solved": verify_handle(handle),
+            "skills": Groups.model_validate(read(f"/{handle}/skill")).model_dump(),
+        }
+    except ValidationError as exc:
+        raise SyncError(502, "Could not read public skill totals.") from exc

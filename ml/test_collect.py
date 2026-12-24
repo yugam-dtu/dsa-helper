@@ -3,7 +3,16 @@ from types import SimpleNamespace
 import pytest
 
 from . import collect as cf
-from .audit import WEEK, audit, summarize
+from .audit import (
+    PARTS,
+    TEST,
+    VALIDATION,
+    WEEK,
+    audit,
+    check_extension,
+    period,
+    summarize,
+)
 
 
 def submission(sid, handle="Ada"):
@@ -159,3 +168,33 @@ def test_denied_access_stops_collection(tmp_path):
     with pytest.raises(RuntimeError, match="denied"):
         api.get("user.status")
     assert api.requests == 1
+
+
+@pytest.mark.parametrize(
+    "boundary,before,after",
+    [(VALIDATION, "train", "validation"), (TEST, "validation", "test")],
+)
+def test_split_boundaries(boundary, before, after):
+    assert period(boundary - WEEK - 1) == before
+    assert period(boundary - WEEK) == "gap"
+    assert period(boundary - 1) == "gap"
+    assert period(boundary) == after
+
+
+def test_gap_applies_even_to_immediate_success():
+    times = [VALIDATION - WEEK, VALIDATION, VALIDATION + 1, TEST - WEEK, TEST]
+    rows = [[i, t, i, "B", "OK", "PRACTICE"] for i, t in enumerate(times)]
+    counts = summarize(rows, [], TEST + WEEK)
+    assert counts["validation"] == 2 and counts["validation_users"] == 1
+    assert counts["gap"] == 2 and counts["test"] == 1
+    assert sum(counts[k] for k in PARTS) == counts["eligible"] == 5
+
+
+def test_extension_freezes_membership_and_cutoff():
+    pilot = {"users": [["0-00000", 900, 1]], "cutoff": 42}
+    larger = {"users": [*pilot["users"], ["1-00000", 1050, 1]], "cutoff": 42}
+    check_extension(larger, pilot, 1)
+    with pytest.raises(ValueError, match="cutoff"):
+        check_extension({**larger, "cutoff": 43}, pilot, 1)
+    with pytest.raises(ValueError, match="sample"):
+        check_extension({**larger, "users": larger["users"][::-1]}, pilot, 1)

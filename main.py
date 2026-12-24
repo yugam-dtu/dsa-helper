@@ -1,9 +1,10 @@
 import asyncio
+import logging
 import os
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from time import monotonic
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -17,7 +18,7 @@ from pydantic import (
     SecretStr,
     StringConstraints,
 )
-from sqlalchemy import select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -25,6 +26,7 @@ import auth
 import codeforces
 import leetcode
 import practice
+import recommend
 import worker
 from database import Problem, User, get_db
 from leetcode import SLUG, SyncError
@@ -53,6 +55,7 @@ async def limit_sensitive_requests(request: Request, call_next):
     # One web process, one minute windows. Use a shared limiter before scaling out.
     route = request.url.path.rstrip("/")
     limits = {
+        "/preview": 5,
         "/signup": 4,
         "/login": 12,
         "/sync": 4,
@@ -82,7 +85,14 @@ async def limit_sensitive_requests(request: Request, call_next):
             if key not in requests_by_ip and len(requests_by_ip) >= 4096:
                 return JSONResponse({"detail": "Please try again later."}, 429)
         requests_by_ip[key] = (start, count + 1)
-    return await call_next(request)
+    response = await call_next(request)
+    if response.status_code >= 500:
+        logging.getLogger("uvicorn.error").warning(
+            "Recall service failure %s %s",
+            getattr(request.scope.get("route"), "path", "unknown"),
+            response.status_code,
+        )
+    return response
 
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -184,6 +194,7 @@ def checked_handle(handle):
 def signup(data: Signup, db: DB):
     user = User(
         login=data.login.lower(),
+        joined_at=datetime.now(UTC),
         stats=checked_handle(data.leetcode),
         leetcode=data.leetcode,
         next_sync=datetime.now(UTC),
@@ -209,6 +220,7 @@ def login(data: Credentials, db: DB):
 @app.get("/me")
 def profile(user: Me):
     return {
+        "pilot": bool((user.pilot or {}).get("joined")),
         "login": user.login,
         "leetcode": user.leetcode,
         "codeforces": codeforces.summary(user),
@@ -227,6 +239,15 @@ def set_codeforces(data: CodeforcesProfile, user: Me, db: DB):
         .with_for_update()
         .execution_options(populate_existing=True)
     )
+    if data.handle != user.codeforces and user.pilot:
+        user.pilot = {
+            **user.pilot,
+            "ratings": {
+                k: v
+                for k, v in user.pilot.get("ratings", {}).items()
+                if not k.startswith("cf:")
+            },
+        }
     if data.handle is None:
         user.codeforces = None
         user.cf_snapshot = None
@@ -328,10 +349,158 @@ def dashboard(user: Me, db: DB):
         .order_by(Problem.due, Problem.slug)
     ).all()
     now = datetime.now(UTC)
+    if (
+        user.joined_at
+        and not user.returned_day7
+        and (now.date() - user.joined_at.date()).days == 7
+    ):
+        user.returned_day7 = True
+        db.commit()
     return {
+        "ratings": (user.pilot or {}).get("ratings", {}),
         "problems": rows,
         "insights": practice.insights(user.stats, rows, now),
         "intervals": practice.INTERVALS,
         "weak_topics": practice.weak_topics(rows),
         "due_now": [p.slug for p in rows if p.due <= now],
     }
+
+
+@app.post("/preview")
+def preview(data: Profile):
+    try:
+        stats = leetcode.preview_stats(data.leetcode)
+    except SyncError as exc:
+        raise HTTPException(exc.code, str(exc)) from exc
+    topics = recommend.topic_order(stats, [])
+    return {"topics": topics[:3], "solved": stats.get("solved")}
+
+
+@app.get("/recommendations")
+def recommendations(user: Me, db: DB):
+    if user.codeforces:
+        user = db.scalar(
+            select(User)
+            .where(User.id == user.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    try:
+        choices = (
+            recommend.cf_choices(db, user)
+            if user.codeforces
+            else recommend.leetcode_choices(
+                user,
+                db.scalars(select(Problem).where(Problem.user_id == user.id)).all(),
+            )
+        )
+        if user.codeforces and not choices:
+            raise HTTPException(
+                422, "No unseen rated problems nearby. Sync again later."
+            )
+        return recommend.plan(user, choices)
+    except codeforces.CodeforcesError as exc:
+        raise HTTPException(exc.code, str(exc)) from exc
+
+
+class ResponseRating(Input):
+    problem: str = Field(
+        pattern=r"^(lc:[a-z0-9-]+|cf:[0-9]+:[A-Z][0-9]?)$", max_length=160
+    )
+    result: Literal["solved", "needed_hint", "too_easy", "too_hard"]
+
+
+def locked_user(db, user):
+    return db.scalar(
+        select(User)
+        .where(User.id == user.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
+@app.post("/feedback")
+def feedback(data: ResponseRating, user: Me, db: DB):
+    user = locked_user(db, user)
+    pilot = user.pilot or {}
+    ratings = pilot.get("ratings", {})
+    if data.problem.startswith("lc:"):
+        slug = data.problem[3:]
+        choices = recommend.leetcode_choices(
+            user, db.scalars(select(Problem).where(Problem.user_id == user.id)).all()
+        )
+    else:
+        choices = (user.cf_snapshot or {}).get("picks", [])
+    choice = next((p for p in choices if p["id"] == data.problem), None)
+    if not choice or data.problem in ratings:
+        raise HTTPException(409, "Refresh your suggestions.")
+    if data.problem.startswith("lc:") and data.result in ("needed_hint", "solved"):
+        now = datetime.now(UTC)
+        problem = Problem(
+            user_id=user.id,
+            slug=slug,
+            title=choice["title"],
+            topic=choice["topic"],
+            needed_hint=data.result == "needed_hint",
+            solved_at=now,
+        )
+        practice.schedule(problem, now, 0)
+        db.add(problem)
+    user.pilot = {
+        **pilot,
+        "ratings": {
+            **ratings,
+            data.problem: {
+                "result": data.result,
+                "date": datetime.now(UTC).date().isoformat(),
+            },
+        },
+    }
+    db.commit()
+    return {"saved": True}
+
+
+@app.post("/pilot")
+def join_pilot(user: Me, db: DB):
+    db.execute(text("SELECT pg_advisory_xact_lock(73200420)"))
+    user = locked_user(db, user)
+    if not (user.pilot or {}).get("joined"):
+        count = db.scalar(
+            select(func.count())
+            .select_from(User)
+            .where(User.pilot["joined"].as_boolean().is_(True))
+        )
+        if count >= 10:
+            raise HTTPException(409, "All ten pilot places are taken.")
+        user.pilot = {**(user.pilot or {}), "joined": True}
+        db.commit()
+    return {"joined": True}
+
+
+class Comment(Input):
+    message: str = Field(min_length=1, max_length=600, pattern=r"^[^\x00]+$")
+
+
+@app.post("/pilot/comment")
+def comment(data: Comment, user: Me, db: DB):
+    user = locked_user(db, user)
+    if not (user.pilot or {}).get("joined"):
+        raise HTTPException(403, "Join the pilot first.")
+    user.pilot = {**user.pilot, "comment": data.message}
+    db.commit()
+    return {"saved": True}
+
+
+class Confirmation(Input):
+    password: SecretStr = Field(min_length=1, max_length=128)
+
+
+@app.delete("/me")
+def remove_account(data: Confirmation, user: Me, db: DB):
+    user = locked_user(db, user)
+    if not auth.verify(user, data.password.get_secret_value()):
+        raise HTTPException(403, "Incorrect tracker password.")
+    db.execute(delete(Problem).where(Problem.user_id == user.id))
+    db.delete(user)
+    db.commit()
+    return {"deleted": True}
