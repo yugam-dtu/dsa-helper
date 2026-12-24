@@ -1,0 +1,290 @@
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import httpx2
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
+
+import leetcode
+import worker
+from database import User, engine, get_db
+from main import app
+
+ago = datetime.now(UTC) - timedelta(days=10)
+row = {
+    "title": "Two Sum",
+    "titleSlug": "two-sum",
+    "timestamp": str(int(ago.timestamp())),
+}
+manual = {
+    "slug": "two-sum",
+    "solved_at": ago.isoformat(),
+    "topic": "Arrays",
+    "needed_hint": True,
+}
+
+
+@pytest.fixture
+def client(monkeypatch):
+    mock(monkeypatch, {"submission": []})
+    # Each request commits a savepoint inside one disposable transaction.
+    with engine.connect() as conn:
+        outer = conn.begin()
+        factory = sessionmaker(
+            conn, expire_on_commit=False, join_transaction_mode="create_savepoint"
+        )
+
+        def db():
+            with factory() as session:
+                yield session
+
+        app.dependency_overrides[get_db] = db
+        monkeypatch.setattr(worker, "Session", factory)
+        try:
+            with TestClient(app) as c:
+                yield c
+        finally:
+            app.dependency_overrides.clear()
+            outer.rollback()
+
+
+def register(c):
+    data = {
+        "login": uuid4().hex,
+        "password": "only-for-testing",
+        "leetcode": "Public_User",
+    }
+    r = c.post("/signup", json=data)
+    assert r.status_code == 201, r.text
+    c.headers["Authorization"] = "Bearer " + r.json()["access_token"]
+    return data
+
+
+def mock(monkeypatch, body, code=200):
+    def get(url, **kw):
+        if url.endswith("/solved"):
+            return httpx2.Response(
+                200,
+                json={
+                    "solvedProblem": 7,
+                    "easySolved": 3,
+                    "mediumSolved": 3,
+                    "hardSolved": 1,
+                },
+            )
+        if url.endswith("/skill"):
+            return httpx2.Response(
+                200,
+                json={
+                    "fundamental": [
+                        {"tagName": "Array", "tagSlug": "array", "problemsSolved": 5},
+                        {"tagName": "Stack", "tagSlug": "stack", "problemsSolved": 1},
+                    ],
+                    "intermediate": [],
+                    "advanced": [],
+                },
+            )
+        if "/calendar?year=" in url:
+            return httpx2.Response(200, json={"submissionCalendar": "{}"})
+        assert url.endswith("/acSubmission?limit=20")
+        return httpx2.Response(code, json=body)
+
+    monkeypatch.setattr(leetcode.httpx2, "get", get)
+
+
+def test_auth(client):
+    assert client.get("/practice").status_code == 401
+    data = register(client)
+    assert "password" not in client.get("/me").text
+    assert client.post("/signup", json=data).status_code == 409
+    assert client.put("/me/leetcode", json={"leetcode": "../bad"}).status_code == 422
+    assert (
+        client.put("/me/leetcode", json={"leetcode": "new-name"}).json()["leetcode"]
+        == "new-name"
+    )
+    data.pop("leetcode")
+    assert client.post("/login", json=data).status_code == 200
+    assert (
+        client.post("/login", json=dict(data, password="wrongpassword")).status_code
+        == 401
+    )
+    assert "short" not in client.post("/login", json=dict(data, password="short")).text
+    client.headers["Authorization"] = "Bearer invalid"
+    assert client.get("/me").status_code == 401
+
+
+def test_manual_and_review(client):
+    register(client)
+    assert client.post("/problems", json=manual).status_code == 201
+    assert client.post("/problems", json=manual).status_code == 409
+    assert (
+        client.post("/problems", json=dict(manual, solved_at="2030-01-01")).status_code
+        == 422
+    )
+    r = client.get("/practice").json()
+    assert r["due_now"] == ["two-sum"]
+    assert r["weak_topics"] == [{"topic": "arrays", "hints": 1, "rated": 1}]
+    path = "/problems/two-sum"
+    assert client.patch(path, json={"topic": "Hash Table"}).json()["needed_hint"]
+    for stage in [1, 2, 3, 4, 4]:
+        assert (
+            client.post(path + "/review", json={"needed_hint": False}).json()["stage"]
+            == stage
+        )
+    assert not client.get("/practice").json()["weak_topics"]
+    assert (
+        client.post(path + "/review", json={"needed_hint": True}).json()["stage"] == 0
+    )
+    assert not client.get("/practice").json()["due_now"]
+    register(client)
+    assert client.get("/practice").json()["problems"] == []
+    assert client.patch(path, json={"topic": None}).status_code == 404
+    assert client.post(path + "/review", json={"needed_hint": True}).status_code == 404
+
+
+def test_replay(client, monkeypatch):
+    register(client)
+    client.post("/problems", json=manual)
+    client.post("/problems/two-sum/review", json={"needed_hint": True})
+    later = dict(row, timestamp=int(ago.timestamp()) + 100)
+    mock(
+        monkeypatch,
+        {
+            "submission": [later, row]
+            + [dict(row, titleSlug=f"slug-{i}") for i in range(22)]
+        },
+    )
+    r = client.post("/sync").json()
+    assert (r["added"], r["received"]) == (18, 20)
+    before = client.get("/practice").json()
+    assert client.post("/sync").json()["added"] == 0
+    after = client.get("/practice").json()
+    assert after["insights"].pop("updated") >= before["insights"].pop("updated")
+    assert after == before
+    p = before["problems"][-1]
+    assert p["topic"] == "arrays" and p["needed_hint"]
+    assert int(datetime.fromisoformat(p["solved_at"]).timestamp()) == later["timestamp"]
+    assert before["weak_topics"][0]["rated"] == 1
+
+
+@pytest.mark.parametrize(
+    "code,body,expected",
+    [
+        (200, {"errors": [{"message": "That user does not exist."}]}, 404),
+        (200, {"error": "private profile"}, 403),
+        (403, {}, 403),
+        (429, {}, 429),
+        (500, {}, 503),
+        (200, {"submission": [row, {}]}, 502),
+        (200, {}, 502),
+    ],
+)
+def test_failure(client, monkeypatch, code, body, expected):
+    register(client)
+    client.post("/problems", json=manual)
+    before = client.get("/practice").json()
+    mock(monkeypatch, body, code)
+    assert client.post("/sync").status_code == expected
+    assert client.get("/practice").json() == before
+    if code == 429:
+        mock(monkeypatch, {"submission": [row]})
+        assert client.post("/sync").status_code == 429
+
+
+def test_empty_and_timeout(client, monkeypatch):
+    register(client)
+
+    def get(url, **kwargs):
+        return httpx2.Response(
+            200,
+            json={"submission": []} if "/acSubmission" in url else {"solvedProblem": 0},
+        )
+
+    monkeypatch.setattr(leetcode.httpx2, "get", get)
+    assert client.post("/sync").json()["received"] == 0
+
+    def timeout(*a, **kw):
+        raise httpx2.ReadTimeout("timeout")
+
+    monkeypatch.setattr(leetcode.httpx2, "get", timeout)
+    assert client.post("/sync").status_code == 503
+
+
+def test_worker(client, monkeypatch):
+    data = register(client)
+    # Only expose this test's user to the worker, never other accounts.
+    from sqlalchemy import event
+
+    with worker.Session() as db:
+        user_id = db.scalar(worker.select(User.id).where(User.login == data["login"]))
+
+    @event.listens_for(worker.Session, "do_orm_execute")
+    def scope(state):
+        if (
+            state.is_select
+            and state.statement.column_descriptions[0].get("entity") is User
+        ):
+            state.statement = state.statement.where(User.id == user_id)
+
+    mock(monkeypatch, {"submission": [row]})
+    worker.tick()
+    assert client.get("/practice").json()["due_now"] == ["two-sum"]
+    mock(monkeypatch, {}, 500)
+    worker.tick()
+    assert "1 new" in client.get("/me").json()["status"]
+
+
+def test_bad_handle(client, monkeypatch):
+    register(client)
+
+    def missing(*args, **kwargs):
+        return httpx2.Response(
+            200, json={"errors": [{"message": "That user does not exist."}]}
+        )
+
+    monkeypatch.setattr(leetcode.httpx2, "get", missing)
+    response = client.post(
+        "/signup",
+        json={
+            "login": "bad_handle",
+            "password": "only-for-testing",
+            "leetcode": "absent",
+        },
+    )
+    assert response.status_code == 404 and "does not exist" in response.text
+    assert client.put("/me/leetcode", json={"leetcode": "absent"}).status_code == 404
+    assert client.get("/me").json()["leetcode"] == "Public_User"
+
+
+def test_personal_plan(client, monkeypatch):
+    register(client)
+    client.post("/problems", json=manual)
+    assert client.post("/sync").status_code == 200
+    stats = client.get("/practice").json()["insights"]
+    assert stats["solved"]["solvedProblem"] == 7
+    assert stats["groups"]["fundamental"]["total"] == 6
+    assert stats["groups"]["fundamental"]["covered"] == 2
+    assert [p["title"] for p in stats["plan"]] == [
+        "Retry Two Sum",
+        "Practice arrays",
+        "Try Stack",
+    ]
+
+    def offline(username):
+        raise leetcode.SyncError(503, "Unavailable")
+
+    monkeypatch.setattr(leetcode, "profile_stats", offline)
+    assert "unchanged" in client.post("/sync").json()["message"]
+    assert client.get("/practice").json()["insights"] == stats
+
+
+def test_current_streak():
+    from practice import activity
+
+    today = datetime(2026, 1, 2, tzinfo=UTC).date()
+    days = ["2025-12-29", "2025-12-31", "2026-01-01"]
+    assert activity(days, today)["current"] == 2
+    assert activity(days + ["2026-01-02"], today)["current"] == 3
+    assert activity(days[:-1], today)["current"] == 0
+    assert len(activity([], today)["week"]) == 7

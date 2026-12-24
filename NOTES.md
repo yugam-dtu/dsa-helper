@@ -1,0 +1,624 @@
+# DSA Practice Tracker
+
+Start with [README.md](README.md) to run the finished app. These chapters
+follow the build in order. The first chapter describes our original small
+app. The final version also needs the database and environment variables
+that the launchers supply. The exercises are optional. Send me your edit
+or say **check** and I'll inspect the change and run the relevant tests.
+
+## Milestone 1 — Follow one request
+
+Our first question is small. Can the app answer an HTTP request? A successful
+health check tells us the web process can respond. It says nothing about
+PostgreSQL or LeetCode.
+
+### Try it
+
+From this prepared Mac workspace, test the app and then start it if stopped.
+
+```sh
+./local.sh test
+./local.sh
+```
+
+Open [the health check](http://127.0.0.1:8000/health) or
+[the interactive docs](http://127.0.0.1:8000/docs). In the docs, expand
+`GET /health`, select **Try it out**, then **Execute**. Look for HTTP
+`200` and the JSON body `{"status":"ok"}`. Press Control+C in the terminal
+to stop the server. Restart after editing the code.
+
+### How a request travels today
+
+```text
+Browser ── GET /health ──> Uvicorn ──> FastAPI matches the method and path
+                                               │
+                                               ▼
+                                        health() runs
+                                               │
+                                               ▼
+Browser <── 200 + JSON ─── Uvicorn <── FastAPI serializes HealthResponse
+```
+
+### Read the code from top to bottom
+
+**main.py** contains the application. One file lets us follow the whole
+request. We can split routes into modules when we have several features.
+
+1. `app = FastAPI(...)` creates the object that receives requests and keeps
+   a list of routes. The title appears in the docs. FastAPI uses Python
+   type hints to describe the API. Flask could also serve this route.
+   We chose FastAPI for its built-in integration with Pydantic and API docs.
+2. `class HealthResponse(BaseModel)` defines the shape of the reply.
+   Inheriting from Pydantic v2's BaseModel gives us validation when we
+   create an instance. `status: str` requires a string. A plain dictionary
+   is shorter, but this class gives clients a documented field and type.
+   Use a model when callers depend on the shape of the data.
+3. `@app.get("/health")` is a decorator. When Python imports the file,
+   the decorator registers the function below it for that path and method.
+   GET is for reading. POST will make sense for asking the app to start a sync.
+4. `def health() -> HealthResponse` defines an ordinary function. There is
+   no asynchronous work to await here. The arrow is a return type hint.
+   Python alone doesn't enforce it. FastAPI uses it to check and document
+   the response. `HealthResponse(status="ok")` creates the object that
+   FastAPI converts to JSON, a text format clients can read.
+
+**Uvicorn** listens for HTTP traffic and passes requests to the app.
+In `main:app`, the first name means the module main.py and the second
+means its app variable. We bind to the local computer for development.
+Hypercorn could serve the app too. Uvicorn covers this simple use case
+with one command.
+
+### How the test works
+
+**test_main.py** keeps checks separate from the running app. **pytest**
+finds files and functions starting with `test_`. Its plain Python
+`assert` statements make the expected behavior visible. The standard
+library's unittest would work too, with a test class and more setup.
+
+FastAPI's **TestClient** uses **httpx2**, an HTTP client library, to send
+a request directly to the app in memory. The `with` block opens and closes
+the client. This lets us run tests without a listening server. Calling
+`health()` directly would miss routing mistakes and JSON conversion.
+A live request separately checks that Uvicorn can serve the app.
+
+The first assertion checks the HTTP result. The second converts JSON to a
+Python dictionary and checks every field. A server could return 200 with
+the wrong data, so we check both.
+
+### Setup files and choices
+
+- **requirements.txt** started with the five packages above and now includes database and auth libraries. Each
+  `==` selects the exact version tested here. A full lockfile could also
+  pin their indirect dependencies. For this lesson the short list makes
+  it easier to see what we use. Install it when setting up a fresh copy.
+- **.gitignore** tells Git to skip local tools, the virtual environment,
+  generated Python and pytest caches, and a possible future .env settings
+  file. This avoids manually filtering generated files every time we commit.
+  It cannot protect secrets already committed.
+- **.venv/** holds the project's Python environment so installing packages
+  here won't change another project's libraries. **.tools/** holds local
+  setup tools. Neither directory is source code. We used **uv** to get
+  Python 3.12 because the available system Python was 3.9.6. We can run a
+  single route locally before introducing Docker Compose and PostgreSQL.
+
+On another machine with Python 3.12 and pip, these commands install the Python packages
+without uv. Use the README for the other services. Skip them on this configured machine.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+### What broke and what we verified
+
+- The sandbox blocked downloads and the local listening port. Running the
+  setup and live check with network permission worked. When uv couldn't
+  write its cache during cleanup, we used `--no-cache`.
+- The first test passed with a warning. Starlette, the web library behind
+  FastAPI's TestClient, recommended httpx2 over httpx. We switched packages
+  and ran pytest with `-W error`, which turns warnings into failures.
+  One test passed. The dependency compatibility check passed too.
+- A real GET to /health returned 200 and `{"status":"ok"}`. GET /docs
+  returned 200. We didn't test the docs in a browser. The server was
+  stopped after the checks.
+
+### Try it
+
+Change the expected status in test_main.py to `"healthy"`. Run the tests
+to see a failure. Make health() return that value and check again.
+The HTTP code should still be 200.
+
+## Milestone 2 — Save data between runs
+
+### Where a problem goes
+
+A Python list disappears when the process stops. **PostgreSQL** keeps
+tables on disk, lets the API and worker write at the same time and enforces
+rules even if a Python check is missing. SQLite is convenient for one
+process. Testing with PostgreSQL also exercises the row locks and conflict
+handling we'll depend on during sync.
+
+```text
+users                              problems
+id  login  leetcode                user_id  slug      topic    needed_hint
+ 7  sam    sample_handle    ──┬──>       7  two-sum   arrays   true
+                             └──>       7  3sum      null     null
+ 8  pat    another_handle   ─────>       8  two-sum   arrays   false
+```
+
+**database.py** holds the table definitions and opens sessions.
+
+- **SQLAlchemy 2.0** maps Python classes to tables. `Mapped[int]` describes
+  an integer column and `mapped_column(primary_key=True)` gives each row
+  an identity. `User` stores the login, hash, public handle and sync state.
+  `Problem` stores the latest solve, rating and next review. Plain SQL is
+  useful for custom reports. Here the same definitions can drive queries
+  and migration comparisons.
+- **psycopg** is the driver that speaks PostgreSQL's network protocol.
+  The `postgresql+psycopg` prefix picks it. The binary package avoids a local
+  compiler setup. An asynchronous driver such as asyncpg is useful for
+  async code. We use regular functions and synchronous sessions throughout.
+- The **engine** manages connections. A **session** tracks changes for one
+  unit of work. `get_db` yields a session and closes it when the request
+  ends. `commit()` saves the transaction. `rollback()` discards unfinished
+  work. Sharing a global session would mix concurrent requests.
+- A foreign key requires a real user. The unique pair `(user_id, slug)`
+  allows Sam and Pat to track Two Sum independently. A second insert for
+  Sam conflicts. Checking with SELECT alone leaves a race between two
+  simultaneous writers. The next_sync index helps find due accounts.
+- `TIMESTAMP(timezone=True)` stores an instant. The API uses timezone-aware
+  dates. The browser displays local time. A date alone would lose the hour.
+
+### How we change tables
+
+**Alembic** records ordered schema changes. Use it whenever the shape of
+stored data changes. Calling create_all can create missing tables but
+doesn't give us a reviewed history of changes to existing columns.
+
+| File | Job and reason |
+| --- | --- |
+| alembic.ini | Locates migrations relative to the project. Credentials stay outside the file. |
+| migrations/env.py | Connects the engine and gives Alembic Base.metadata, the table descriptions. A single online path is enough for this app. |
+| migrations/script.py.mako | Template Alembic fills for a new Python revision. Keeping the generated template avoids hand-writing revision headers. |
+| migrations/versions/470babbc21a0_users_and_problems.py | Creates users before problems because of the foreign key. The reverse operation drops problems first. |
+| migrations/README | Short command reminder beside the migrations. |
+
+For a future change, set DATABASE_URL in a development environment,
+edit the model, then run `python -m alembic revision --autogenerate -m "describe change"`.
+Read the generated operations. A rename can look like a drop and an add.
+Run `python -m alembic upgrade head` to apply pending revisions and
+`python -m alembic check` to detect differences. Downgrading this initial
+revision deletes both tables. We tested that only on a disposable cluster.
+
+**What broke.** The database executables were outside PATH. The sandbox
+also blocked PostgreSQL shared memory and socket access. We used the
+installed PostgreSQL 19 binaries with permission and a private socket in
+the workspace. Existing system databases were left alone. Upgrade,
+downgrade, re-upgrade and schema comparison passed.
+
+**Interview.** What separates a migration from a model? The model describes
+the desired shape. A migration describes steps to get there. Why a foreign
+key? It prevents a problem from pointing at a missing user.
+
+**Exercise.** In test_tracker.py, add an assertion that the second account
+can create its own Two Sum after getting a 404 on the first user's entry.
+
+## Milestone 3 — Know who is making the request
+
+**main.py** now also defines Pydantic request models. `Signup` combines
+tracker credentials with a public handle. `SecretStr` hides the password in
+normal representations. We explicitly extract it only for hashing and
+verification. The error handler omits submitted values. Unknown fields
+are forbidden, so a client can't choose a user_id. Validation runs before
+the route's main logic. Malformed fields get 422. We originally checked names at sync time. Milestone 8 now checks them
+before saving, so signup requires the public service to respond.
+
+**auth.py** separates identity checks from route code. A tracker password
+is only for this app. **argon2-cffi** uses Argon2 to produce a salted,
+one-way password hash. Verification checks a proposed password against
+the saved hash. We don't need to recover the original password. A dummy
+hash gives a missing login a similar verification step. Tracker logins
+are normalized to lowercase to avoid two accounts differing only by case.
+
+**PyJWT** signs a JSON Web Token with the server's secret. The subject
+`sub` is the tracker user ID. `exp` is 12 hours later. The token travels
+in the Authorization header. Its contents can be read, so it contains no
+password. `HTTPBearer` extracts it. `current_user` checks the signature,
+algorithm and expiry and loads the user. A server-side session table
+would make immediate revocation easier. JWT lets the UI and /docs share
+one header-based flow. Signing out clears the in-memory copy. A previously
+copied token remains valid until expiry.
+
+### Follow a protected request
+
+```text
+Edit Two Sum → PATCH /problems/two-sum + Bearer token + JSON
+                           │
+               Uvicorn → FastAPI
+                           ├─ Pydantic checks the fields
+                           ├─ Depends(get_db) opens a session
+                           └─ Depends(current_user) verifies JWT → user 7
+                                          │
+                  owned() looks up user 7 AND slug two-sum
+                           ├─ missing → 404
+                           └─ update supplied fields → commit → JSON → browser
+```
+
+Authentication identifies the user. Authorization limits which rows
+they can touch. Returning 404 for a different user's slug avoids disclosing
+whether it exists. We use dependencies so every protected route shares
+the same checks. Repeating them by hand invites missed checks.
+
+**What broke.** No authentication failure surfaced during testing.
+We deliberately tried bad credentials, an invalid token, a duplicate
+login and cross-account edits. They returned 401, 401, 409 and 404.
+
+**Interview.** Is a JWT encrypted? This one is signed and readable.
+Why hash a password? A database lookup can verify a guess without
+storing the original. Does a public handle prove ownership? No.
+
+**Exercise.** Add a test signing in with the uppercase version of an
+existing tracker login. Expect 200.
+
+## Milestone 4 — Import recent accepted problems
+
+### Sync diagram
+
+```text
+POST /sync → authenticated user ─────┐
+                                     ├─→ practice.sync → lock user's row
+worker.tick → accounts due now ──────┘           │
+                                      read current public handle
+                                                ↓
+                                    leetcode.py → self-hosted alfa
+                                                ↓
+                                     public LeetCode data only
+                                                ↓
+                                validate at most 20 accepted rows
+                                  │               │              │
+                               errors           empty          valid
+                                  ↓               ↓              ↓
+                             save status    check /solved    insert or merge
+                             keep history   verify handle    preserve ratings
+                                  └───────────────┴──────────────┘
+                                                ↓
+                                   PostgreSQL stores next sync time
+                                                ↓
+                                      GET /practice → dashboard
+```
+
+**leetcode.py** owns the external calls. It uses **httpx2** for short,
+synchronous GET requests with a 10-second network timeout. We already
+use that library for testing. A second client such as requests would
+duplicate the HTTP dependency. The address comes from ALFA_URL, never
+from user input. Handles allow letters, digits, hyphens and underscores.
+We send no tracker password, bearer token or LeetCode cookie to alfa.
+The public handle can appear in alfa request logs.
+
+We built the [pinned alfa source](https://github.com/alfaarghya/alfa-leetcode-api/tree/783321143eb21b847a9b0119a37920f04ba3324a).
+Its [accepted query](https://github.com/alfaarghya/alfa-leetcode-api/blob/783321143eb21b847a9b0119a37920f04ba3324a/src/GQLQueries/recentAcSubmit.ts)
+has title, slug and timestamp but no stable attempt ID or topic tags.
+We call `/{username}/acSubmission?limit=20` and slice `rows[:20]`
+as a second guard. Pydantic checks each item. The timestamp counts seconds
+since 1970 UTC. We convert it to a timezone-aware datetime. We validate
+the whole batch before changing a single practice row.
+
+**practice.py** owns the database rules. We track mastery per problem.
+A slug is the stable part of a problem URL, such as `two-sum`.
+`ON CONFLICT DO NOTHING RETURNING id` tells us whether an insert created
+a row. A newer solve updates the existing time and can move a too-early
+review later. An older or equal timestamp changes nothing. A manual
+duplicate returns 409 with instructions to edit the existing entry.
+A separate table for every attempt could support richer statistics,
+but these public fields can't reliably identify individual attempts.
+If 25 accepts happen between syncs, at least five fall outside the
+window. Add missing problems by hand.
+
+**worker.py** runs independently of web requests. Its loop checks every
+minute for up to 50 due accounts. Signup makes the first check due
+immediately. Success schedules the next one four hours later. Keeping
+next_sync in PostgreSQL lets the worker catch up after a restart. A
+request background task would require someone to visit the site. Celery
+and a broker would help a larger workload but require more services.
+
+Both callers lock the user with `FOR UPDATE`. A worker that waited for a
+manual sync checks the updated due time again. This small app holds a DB
+connection during the network request. At larger scale, use a short job
+lease and a queue to avoid waiting with a connection open. The upstream
+service also has a shared quota. A per-user delay doesn't guarantee
+capacity for a large group.
+
+| Observation | What the app does |
+| --- | --- |
+| Wrong username | Inspect errors even inside HTTP 200. Return 404 when the user is explicitly missing. Correct the handle in the account dropdown. |
+| Explicitly private or denied | Return 403. Keep existing data. Retry automatically in four hours. |
+| Empty accepted list | Check the public solved count to detect missing users. Otherwise report that history may be private or empty. |
+| 429 | Save a one-hour cooldown. Block manual retries during it. |
+| Timeout, connection failure or server outage | Return 503. Schedule another check in an hour. |
+| Unexpected format | Return 502. Reject the batch and retry in an hour. |
+
+**What broke.** A made-up name and a real account both gave an empty
+list. The public /solved endpoint gave an explicit missing-user error
+for the made-up name. We added that fallback. In a live replay test,
+20 accepts gave 19 distinct problems and then zero new ones. Both
+imports ran inside an outer transaction that we rolled back.
+
+**Interview.** What is idempotency? Replaying the same input doesn't
+create new practice entries. Why check JSON after a 200? The transport
+can succeed while the upstream query reports an error. Why a separate
+worker? Scheduled work continues with no open browser.
+
+**Exercise.** Add a test that returns HTTP 200 with an HTML error page
+and checks for 502 with unchanged history. Use httpx2.Response with
+`text=` instead of `json=`.
+
+## Milestone 5 — Learn from practice
+
+**Manual entry.** POST /problems takes a slug and a past time with a time
+zone. The browser converts local time to an ISO string. We derive a title
+from the slug so you can add problems even during an outage. No URL
+lookup is required. A typo produces a different slug, so copy it carefully.
+PATCH accepts just topic and needed_hint. `exclude_unset=True` distinguishes
+an omitted value (keep it) from an explicit null (clear it).
+
+**Weak topics.** Mark the main topic yourself with Edit. Use the same
+spelling each time. We trim spaces and lowercase it. Unknown, true and
+false are different values. An imported problem starts unknown because
+LeetCode can't tell us about hints. For each tagged and rated problem,
+`weak_topics` counts hints and total ratings. It ranks topics with at
+least one hint by fraction, then by larger sample size, then by name.
+Two hints in three arrays problems rank above one in four graph problems.
+A single hint in one problem ranks first but is thin evidence. We display
+both counts. Tracking all historical attempts or automatically fetching
+tags could improve the analysis but would need more data or API requests.
+
+**Revision.** The first review is one day after the solve, so an older
+manual entry can be due immediately. The schedule is a simple learning
+rule, not an estimate of your memory.
+
+| Event | Days until next review |
+| --- | --- |
+| New solve or used a hint on review | 1 |
+| First consecutive solo review | 3 |
+| Second | 7 |
+| Third | 14 |
+| Fourth or later | 30 |
+
+`schedule` clamps the stage to the last list index. A review is timed
+from now. It changes the latest rating, so a successful solo review can
+remove a problem from a weak count. Editing a label alone preserves the
+due date. A fixed weekly reminder would treat easy and difficult problems
+alike. A more elaborate spaced repetition algorithm needs more feedback.
+
+**What broke.** No review failure surfaced in tests. We checked the cap,
+hint reset, duplicate conflict and that an imported repeat preserves
+a manual hint. During browser testing, Two Sum moved from one day to
+three days after a solo review and arrays disappeared from the weak list.
+
+**Interview.** Why nullable boolean? Unknown is different from a confirmed
+solo solve. Why use a fraction? It accounts for how many problems in
+the topic were actually rated. What is the cost of counting? One pass
+over n problems and a sort of k topics, O(n + k log k).
+
+**Exercise.** Change the second interval from three to four days.
+Add a test that checks the actual due date after the first solo review,
+allowing a few seconds for the request.
+
+## Milestone 6 — Browser and HTTP reference
+
+| File | When to open it and why |
+| --- | --- |
+| static/index.html | Change the sign-in form, dashboard, or problem dialog. Native forms provide keyboard controls without a UI library. |
+| static/style.css | Change colors, spacing and the narrow-screen layout. CSS grid stacks the panels on smaller screens. A component kit would add another dependency. |
+| static/app.js | Follow a click. The api helper sends JSON and a bearer header, refresh reads the profile and practice list, render builds the visible rows. textContent displays titles and topics as text. A frontend framework would add a build step for one page. |
+| main.py | FileResponse serves the entry page. StaticFiles serves CSS and JS from the same origin, so no cross-site API setup is needed. |
+
+A token lives in memory only. Page reload means signing in again. The
+worker runs separately. An open dashboard checks for stored results every minute
+while visible, skipping edits. This is separate from the four-hour import. The review buttons record a
+new attempt immediately. Use Edit to fix an annotation.
+
+| Request | Purpose |
+| --- | --- |
+| GET /health | Process responds, even when a dependency is down |
+| POST /signup | Create account with login, password, leetcode and get a token |
+| POST /login | Exchange login and password for a token |
+| GET /me | Check public handle and sync times |
+| PUT /me/leetcode | Correct handle, retaining all history |
+| POST /sync | Fetch recent visible accepts for this account |
+| POST /problems | Add a past solve |
+| PATCH /problems/{slug} | Set or clear topic and hint |
+| POST /problems/{slug}/review | Record a review with needed_hint true or false |
+| GET /practice | Get problems in due order, due_now slugs and weak_topics |
+
+Example body for POST /problems in /docs after authorizing
+
+```json
+{
+  "slug": "two-sum",
+  "solved_at": "2025-01-10T09:30:00+05:30",
+  "topic": "arrays",
+  "needed_hint": true
+}
+```
+
+**What broke.** No blocker in the browser walkthrough. We tested account
+creation, Sync now, the empty state, adding a problem, recording a solo
+review and signing out. We removed the local test account afterward.
+
+**Interview.** Why PATCH? Only supplied fields change. Why use
+textContent? A title containing markup should be displayed as text.
+
+**Exercise.** Display the original solve timestamp beside the review date
+in render using the existing date function. Check it against the time you
+entered for a manual problem. The stored solve time advances on newer imports.
+
+## Milestone 7 — Run and verify the stack
+
+### How to read the infrastructure
+
+| File or tool | What it does, when to use it and why |
+| --- | --- |
+| README.md | Short launch guide and first session. Keep it handy for commands. This notebook explains the decisions in depth. |
+| Dockerfile | Builds one Python 3.12 image. Installing requirements before copying source lets Docker reuse the slow layer when code changes. A numeric non-root user runs the program. Separate images for web and worker would duplicate setup. |
+| .dockerignore | Starts by excluding everything and adds only build inputs. Local secrets, databases and dependency caches stay out of the build context. Git ignore rules alone do not control Docker. |
+| compose.yaml | Describes five services, their private network and a persistent database volume. Compose saves starting each container by hand. The shared YAML block avoids repeating worker and API dependencies. |
+| setup.sh | Generates random database and JWT secrets using OpenSSL, writes .env with restrictive permissions if absent and starts Compose. Fixed demo secrets would be shared by every copy. Keep .env private and don't replace it on each restart. |
+| local.sh | Prepared Mac shortcut for a workspace without Docker. It creates a private PostgreSQL cluster, runs migrations, starts local alfa, worker and API, then cleans up child processes on exit. Test mode uses a different directory and port. This shortcut depends on prepared tools. Use Compose on a fresh machine. |
+| test_tracker.py | Exercises real routes, JWT, PostgreSQL and the scheduled job. Use it when changing any of these. A mock database would miss PostgreSQL constraint behavior. |
+| NOTES.md | Explains the project in build order. Update it together with a new feature so decisions and failures are easy to revisit. |
+
+```text
+Browser → localhost:8000 → api ──┬──→ db ← migrate (run once)
+                                 └──→ alfa → public LeetCode
+                          worker ───→ db and alfa
+```
+
+**Docker Compose** uses db and alfa as internal hostnames. PostgreSQL 18
+in Compose stores its cluster under the named volume. The db health
+check runs pg_isready. Once the database accepts connections, migrate
+applies Alembic revisions. The API and worker wait for successful migration.
+The alfa container builds its own Node application from the pinned Git
+commit. Service start doesn't guarantee readiness. Temporary failures
+are handled by the sync retry path. Only the API needs the JWT signing key.
+On the Mac shortcut, PostgreSQL 19 accepts a private filesystem socket
+and alfa listens on 127.0.0.1 port 3300. Don't delete .local or the Docker
+volume when upgrading code. They hold different databases.
+
+### Understand the tests
+
+Run `./local.sh test` on this prepared Mac. For Compose see the README.
+The pytest fixture opens a transaction, gives FastAPI and the worker
+sessions bound to that connection, and rolls the outer transaction back
+after every example. A savepoint is a checkpoint inside a transaction.
+The app can commit its checkpoint without permanently saving the test
+rows. Prefer a dedicated test database even with rollback. PostgreSQL
+sequence counters can still advance.
+
+`monkeypatch` temporarily replaces the HTTP client's get function. The
+tests supply deterministic replies including empty, private, malformed,
+offline and rate-limited cases. This lets us test without causing actual
+rate limits. The worker test restricts queries to its disposable user and
+runs two ticks immediately to prove that an account isn't imported again
+before it is due. The health test remains independent of database queries.
+
+**What broke and what remains unverified.** Docker and its engine were
+unavailable on this Mac. We parsed the Compose YAML and checked the shell
+scripts. We could run the complete application as local processes and
+compile the pinned alfa TypeScript using Node and npm. We could not
+verify container image builds, Compose networking or volume persistence.
+We ran the scheduler logic directly without waiting four hours. Private
+account replies, rate limits and outages were simulated. No user-specific
+LeetCode credentials or account were needed.
+
+**Interview.** What is an image? A packaged filesystem and startup
+configuration. What is a container? A running or stopped instance of
+that image. Why a volume? Data should survive replacing a database
+container. Why both live and simulated tests? One checks the real
+integration and the other can reproduce rare failures on demand.
+
+**Exercise.** Add a test to test_main.py for GET / that checks status 200
+and that the HTML contains the words "Tracker login". Run the suite and
+compare the number of passing tests with the original 13.
+
+## Milestone 8 — Personal recommendations and streaks
+
+Open the dashboard, sign in and press **Sync now**. Expand each topic
+group and **How are my revisions picked?**. The first seven chapters
+describe the build in order. Here is the updated flow.
+
+```text
+Signup or edit → /solved → verify public username → save only if valid
+Sync now or worker → leetcode.py → self-hosted alfa → public LeetCode
+                          ├─ acSubmission → latest 20 accepts → problems
+                          ├─ solved → all-time difficulty counts
+                          ├─ skill → topic counts by level
+                          └─ calendar → UTC days with submissions
+                                   ↓
+                       PostgreSQL users.stats
+                                   ↓
+GET /practice → combine saved stats, due problems and local hints
+             → personal plan, topic lists, review dates and streak
+```
+
+**Username validation.** main.py calls checked_handle before signup or
+saving a changed username. leetcode.py reads the public solved count.
+Zero solved is valid. A confirmed missing user gets 404. A timeout gets
+503 and leaves the existing handle unchanged. The tradeoff is that new
+signups and handle changes need a working service. Login still works
+offline against the tracker database. A real but mistyped username can
+belong to another person. The check cannot prove ownership.
+
+**Profile snapshot.** database.py and migrations/versions/020_profile_stats.py
+add a nullable PostgreSQL JSONB column. This stores a structured Python
+dictionary as one replaceable snapshot. Old accounts get data on the
+next sync. Changing a handle replaces its stats while retaining practice
+history. Separate topic tables would help with cross-user reporting.
+Here we only read one person's snapshot at a time. Pydantic validates
+the public data in leetcode.py. A failed skill or calendar request keeps
+the previous snapshot and shows a warning. The last update time tells
+you when those numbers were fetched. A visible dashboard reads the
+database every minute. Only sync contacts alfa.
+
+**Two different breakdowns.** Easy, Medium and Hard are problem
+difficulties. Fundamental, Intermediate and Advanced classify topics.
+If Two Sum is tagged Array and Hash Table, that one solve can contribute
+twice to the tag totals. Each section displays the number of topics
+with positive counts and the sum of the reported tag counts. Expand it
+to see each count. The public skill summary doesn't connect specific
+recent solves to their tags. Keep using Edit for personal topic ratings.
+
+**Choosing practice.** In practice.py, insights first chooses a due
+problem, preferring those marked as needing a hint and breaking ties by
+earliest due time. Next it shows the topic with the highest hint fraction
+among your labeled problems. Finally it sorts each public skill group by
+solved count, then name, and links to a least-practiced topic in each.
+A low count can mean a rare topic. It cannot establish that you are weak
+at it. Topics absent from the public profile are unknown.
+
+**When to revise.** The dashboard shows the starting time plus the interval
+for every problem. A Monday 10 AM solve is due Tuesday 10 AM. If you
+review on Wednesday at noon and solve alone, the next review is Saturday
+at noon. Choosing Used hint instead schedules Thursday at noon.
+The dashboard uses local time for dates and exact 24-hour days for gaps.
+Recording a review changes the interval. Editing an annotation does not.
+
+**Daily streak.** activity counts consecutive UTC dates with at least
+one public submission. Start from today if active or yesterday while
+today is still open. A missed full day breaks the streak. Local reviews
+and manual entries do not count. Failed submissions count as practice.
+We use the calendar to compute the current run instead of assuming a
+reported streak is current. The adapter fetches the previous year if
+needed for January or a continuous run. Runs spanning more than two
+calendar years may be truncated. A cached or unavailable calendar can
+delay credit. The seven-day strip shows which days counted.
+
+**Browser files.** static/index.html provides the summary panels and
+expandable explanations. static/style.css stacks them on small screens.
+static/app.js renders the data from GET /practice and remembers which
+groups were open across refreshes. Using the existing API avoids sending
+separate requests to LeetCode on each browser refresh.
+
+**Is this machine learning?** No. These rules are explicit and work on
+the first day. A model could later estimate the probability of solving
+without help after a given gap. We'd need a history of review dates,
+outcomes and intervals, plus a comparison with the fixed schedule on
+future reviews. The current latest rating alone isn't that history.
+
+**What broke and how we checked it.** The replay test compared the new
+snapshot timestamp as well as the practice data. Now it checks that
+the timestamp can advance while everything else stays unchanged.
+test_tracker.py also covers wrong handles, preserving the old profile,
+personalized suggestions, a stats outage and streaks across January.
+All 16 tests passed. The browser test used a sample public profile and
+verified the wrong-name error, real profile totals, topic expansion,
+calendar, practice plan and revision explanation.
+
+**Interview.** Why cache the snapshot? To avoid a public API call on
+every page refresh. Why use UTC? To count each calendar day consistently
+across devices. Why separate topic counts from hint rates? One measures
+exposure. The other measures reported need for help.
+
+**Exercise.** In practice.py change the seven-day strip to 14 days.
+Update the matching assertion in test_current_streak, then run
+`./local.sh test`. Ask me to check both files when ready.

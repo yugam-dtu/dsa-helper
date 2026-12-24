@@ -1,0 +1,3 @@
+From the project root with DATABASE_URL set, run python -m alembic upgrade head.
+After model changes, generate a revision with python -m alembic revision --autogenerate -m "description".
+Review the generated upgrade and downgrade before applying them.

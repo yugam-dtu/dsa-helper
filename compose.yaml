@@ -1,0 +1,50 @@
+x-tracker: &tracker
+  build: .
+  environment:
+    DATABASE_URL: postgresql+psycopg://tracker:${POSTGRES_PASSWORD:?run setup first}@db/tracker
+    ALFA_URL: http://alfa:3000
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    alfa:
+      condition: service_started
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_DB: tracker
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run setup first}
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracker -d tracker"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  alfa:
+    build: https://github.com/alfaarghya/alfa-leetcode-api.git#783321143eb21b847a9b0119a37920f04ba3324a
+    restart: unless-stopped
+  migrate:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://tracker:${POSTGRES_PASSWORD}@db/tracker
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+  api:
+    <<: *tracker
+    environment:
+      DATABASE_URL: postgresql+psycopg://tracker:${POSTGRES_PASSWORD}@db/tracker
+      ALFA_URL: http://alfa:3000
+      JWT_SECRET: ${JWT_SECRET:?run setup first}
+    ports: ["127.0.0.1:8000:8000"]
+  worker:
+    <<: *tracker
+    command: ["python", "worker.py"]
+volumes:
+  data:

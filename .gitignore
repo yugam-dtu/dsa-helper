@@ -1,0 +1,14 @@
+.venv/
+.tools/
+__pycache__/
+.pytest_cache/
+.env
+.local/
+.ruff_cache/
+.DS_Store
+.env.*
+!.env.example
+*.pem
+*.key
+*.dump
+*.log

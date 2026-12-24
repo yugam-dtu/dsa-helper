@@ -1,0 +1,237 @@
+from datetime import UTC, datetime
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    StringConstraints,
+)
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+import auth
+import leetcode
+import practice
+from database import Problem, User, get_db
+from leetcode import SLUG, SyncError
+
+app = FastAPI(title="DSA Practice Tracker")
+app.mount("/static", StaticFiles(directory="static"), name="static")
+DB = Annotated[Session, Depends(get_db)]
+Me = Annotated[User, Depends(auth.current_user)]
+Handle = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=50, pattern=r"^[A-Za-z0-9_-]+$"
+    ),
+]
+Topic = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        to_lower=True,
+        min_length=1,
+        max_length=60,
+        pattern=r"^[^\x00]+$",
+    ),
+]
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Credentials(Input):
+    login: Handle
+    password: SecretStr = Field(min_length=10, max_length=128)
+
+
+class Profile(Input):
+    leetcode: Handle
+
+
+class Signup(Credentials, Profile):
+    pass
+
+
+class Rating(Input):
+    topic: Topic | None = None
+    needed_hint: bool | None = None
+
+
+class Manual(Rating):
+    slug: str = Field(pattern=SLUG, max_length=500)
+    solved_at: AwareDatetime = Field(strict=False)
+
+
+class Review(Input):
+    needed_hint: bool
+
+
+class HealthResponse(BaseModel):
+    status: str
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request: Request, exc: RequestValidationError):
+    # Never echo a password in a validation error.
+    errors = [f"{e['loc'][-1]}: {e['msg']}" for e in exc.errors()]
+    return JSONResponse({"detail": " • ".join(errors)}, status_code=422)
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse("static/index.html")
+
+
+@app.get("/health")
+def health() -> HealthResponse:
+    return HealthResponse(status="ok")
+
+
+def checked_handle(handle):
+    try:
+        return {"solved": leetcode.verify_handle(handle)}
+    except SyncError as exc:
+        raise HTTPException(exc.code, str(exc)) from exc
+
+
+@app.post("/signup", status_code=201)
+def signup(data: Signup, db: DB):
+    user = User(
+        login=data.login.lower(),
+        stats=checked_handle(data.leetcode),
+        leetcode=data.leetcode,
+        next_sync=datetime.now(UTC),
+        password_hash=auth.hasher.hash(data.password.get_secret_value()),
+    )
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Tracker login already taken")
+    return auth.issue(user)
+
+
+@app.post("/login")
+def login(data: Credentials, db: DB):
+    user = db.scalar(select(User).where(User.login == data.login.lower()))
+    if not auth.verify(user, data.password.get_secret_value()):
+        raise HTTPException(401, "Invalid login or password")
+    return auth.issue(user)
+
+
+@app.get("/me")
+def profile(user: Me):
+    return {
+        "login": user.login,
+        "leetcode": user.leetcode,
+        "status": user.sync_status,
+        "last_sync": user.last_sync,
+        "next_sync": user.next_sync,
+    }
+
+
+@app.put("/me/leetcode")
+def change_profile(data: Profile, user: Me, db: DB):
+    user = db.scalar(
+        select(User)
+        .where(User.id == user.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if user.leetcode != data.leetcode:
+        if user.sync_status.startswith(
+            "Rate limited"
+        ) and user.next_sync > datetime.now(UTC):
+            raise HTTPException(
+                429, "Please wait until the next sync to change handles."
+            )
+        user.stats = checked_handle(data.leetcode)
+        user.leetcode = data.leetcode
+        user.last_sync = None
+        if not user.sync_status.startswith("Rate limited"):
+            user.next_sync = datetime.now(UTC)
+            user.sync_status = "Waiting for first sync"
+        db.commit()
+    return profile(user)
+
+
+@app.post("/sync")
+def sync_now(user: Me, db: DB):
+    try:
+        return practice.sync(db, user.id)
+    except SyncError as exc:
+        raise HTTPException(exc.code, str(exc)) from exc
+
+
+def owned(db, user, slug):
+    p = db.scalar(
+        select(Problem)
+        .where(Problem.user_id == user.id, Problem.slug == slug)
+        .with_for_update()
+    )
+    if not p:
+        raise HTTPException(404, "Problem not found")
+    return p
+
+
+@app.post("/problems", status_code=201)
+def manual(data: Manual, user: Me, db: DB):
+    if data.solved_at > datetime.now(UTC):
+        raise HTTPException(422, "Choose a past solve time")
+    p = Problem(
+        user_id=user.id, title=data.slug.replace("-", " ").title(), **data.model_dump()
+    )
+    practice.schedule(p, p.solved_at, 0)
+    db.add(p)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Already tracked. Edit its topic or hint instead.")
+    return p
+
+
+@app.patch("/problems/{slug}")
+def annotate(slug: str, data: Rating, user: Me, db: DB):
+    p = owned(db, user, slug)
+    for name, value in data.model_dump(exclude_unset=True).items():
+        setattr(p, name, value)
+    db.commit()
+    return p
+
+
+@app.post("/problems/{slug}/review")
+def review(slug: str, data: Review, user: Me, db: DB):
+    p = owned(db, user, slug)
+    p.needed_hint = data.needed_hint
+    practice.schedule(p, datetime.now(UTC), 0 if p.needed_hint else p.stage + 1)
+    db.commit()
+    return p
+
+
+@app.get("/practice")
+def dashboard(user: Me, db: DB):
+    rows = db.scalars(
+        select(Problem)
+        .where(Problem.user_id == user.id)
+        .order_by(Problem.due, Problem.slug)
+    ).all()
+    now = datetime.now(UTC)
+    return {
+        "problems": rows,
+        "insights": practice.insights(user.stats, rows, now),
+        "intervals": practice.INTERVALS,
+        "weak_topics": practice.weak_topics(rows),
+        "due_now": [p.slug for p in rows if p.due <= now],
+    }

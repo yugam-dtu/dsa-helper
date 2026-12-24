@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recall • DSA practice</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/app.js"></script>
+</head>
+<body>
+<header><strong><span>↻</span> Recall</strong><small>DSA PRACTICE</small><button id="logout" hidden>Sign out</button></header>
+<main>
+<p id="notice" role="status"></p>
+<section id="welcome">
+<div><small>YOUR PRACTICE LOG</small>
+<h1>What should you<br>solve <em>again?</em></h1>
+<p>Bring in your latest 20 accepted submissions, flag the hints you needed and build a daily review list.</p></div>
+<form id="auth" class="card">
+<h2 id="mode">Create an account</h2>
+<label>Tracker login<input required name="login" autocomplete="username" maxlength="50"></label>
+<label>Tracker password<input required type="password" name="password" autocomplete="new-password" minlength="10" maxlength="128" placeholder="At least 10 characters"></label>
+<label id="handle">Public LeetCode username<input required name="leetcode" maxlength="50"></label>
+<p>Use a separate password for Recall. Never enter a LeetCode password or cookie.</p>
+<button class="primary" id="submitAuth">Create account</button>
+<button type="button" id="toggle">I already have an account</button>
+</form>
+</section>
+<section id="tracker" hidden>
+<div class="bar"><h1 id="greeting">Practice log</h1><button id="sync">↻ Sync now</button><button class="primary" id="add">+ Add problem</button></div>
+<details><summary id="account"></summary>
+<form id="profile" class="bar"><label>Public username<input required name="leetcode"></label><button>Save username</button></form>
+<p>Changing the username keeps existing practice history.</p></details>
+<p id="status"></p>
+<section class="overview">
+<div class="card"><small>LEETCODE · ALL TIME</small><h2 id="solved"></h2><div id="counts"></div></div>
+<div class="card"><small>DAILY STREAK · UTC</small><h2 id="streak"></h2><div id="week"></div><p id="today"></p></div>
+</section>
+<section class="card skills"><small>YOUR SKILLS</small><h2>Topic breakdown</h2>
+<p id="updated"></p><div id="groups"></div>
+<p>Expand each level for solved counts. One problem can have several tags, so the tag totals overlap.</p></section>
+<section class="card plan"><small>PERSONAL PRACTICE</small><h2>What to practice today</h2>
+<div id="plan"></div></section>
+<div class="layout">
+<section class="card"><div class="bar"><h2 id="total"></h2><button id="filter">Due only</button></div>
+<p>Sorted by next review. Record a result after trying the problem again.</p>
+<details class="explain"><summary>How are my revisions picked?</summary>
+<p>New solves come back after 1 day. Solving alone moves the next review to 3, 7, 14 and then 30 days. Using a hint during review resets it to tomorrow. Editing a label does not reschedule a review.</p>
+<p>Due means the scheduled time has passed. Older imports may already be due. The plan favors due problems with hints. It uses these rules, without machine learning.</p></details>
+<div id="list"></div></section>
+<aside class="card"><small>FOCUS AREAS</small><h2>Weak topics</h2><p>Hints needed / rated problems</p><div id="weak"></div></aside>
+</div>
+</section>
+</main>
+<dialog id="editor">
+<form id="problem">
+<h2 id="heading"></h2>
+<label>Problem slug<input name="slug" required placeholder="two-sum" pattern="[a-z0-9]+(-[a-z0-9]+)*"></label>
+<label id="date">Solved at (local time)<input type="datetime-local" name="when" required></label>
+<label>Topic<input name="topic" maxlength="60" placeholder="e.g. arrays"></label>
+<label>Latest attempt<select name="hint"><option value="">Unrated</option><option value="true">Needed a hint</option><option value="false">Solved alone</option></select></label>
+<div class="bar"><button type="button" id="cancel">Cancel</button><button class="primary">Save problem</button></div>
+<p id="error" role="alert"></p>
+</form>
+</dialog>
+</body></html>

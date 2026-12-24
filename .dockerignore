@@ -1,0 +1,7 @@
+*
+!*.py
+!requirements.txt
+!alembic.ini
+!migrations/
+!static/
+**/__pycache__
