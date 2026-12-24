@@ -288,3 +288,25 @@ def test_current_streak():
     assert activity(days + ["2026-01-02"], today)["current"] == 3
     assert activity(days[:-1], today)["current"] == 0
     assert len(activity([], today)["week"]) == 7
+
+
+def test_demo_throttle(client, monkeypatch):
+    import main
+
+    monkeypatch.setenv("PUBLIC_DEMO", "1")
+    monkeypatch.setattr(main, "requests_by_ip", {})
+    for _ in range(4):
+        assert client.post("/signup", json={}).status_code == 422
+    assert client.post("/signup", json={}).status_code == 429
+    assert client.get("/health").status_code == 200
+
+
+def test_embedded_worker(monkeypatch):
+    from threading import Event
+
+    ran = Event()
+    monkeypatch.setenv("EMBED_WORKER", "1")
+    monkeypatch.setattr(worker, "tick", ran.set)
+    with TestClient(app) as c:
+        assert ran.wait(3)
+        assert c.get("/health").status_code == 200

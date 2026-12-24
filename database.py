@@ -6,7 +6,11 @@ from sqlalchemy import ForeignKey, UniqueConstraint, create_engine
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
-engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
+# Hosted Postgres provides a plain URL. Select psycopg 3 explicitly.
+url = os.environ["DATABASE_URL"]
+if url.startswith(("postgres://", "postgresql://")):
+    url = "postgresql+psycopg://" + url.split("://", 1)[1]
+engine = create_engine(url, pool_pre_ping=True, hide_parameters=True)
 Session = sessionmaker(engine, expire_on_commit=False)
 
 

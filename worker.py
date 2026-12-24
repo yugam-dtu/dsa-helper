@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from datetime import UTC, datetime
@@ -27,6 +28,16 @@ def tick():
             logger.warning("Sync for user %s: %s", user_id, exc)
         except Exception:
             logger.exception("Sync failed for user %s", user_id)
+
+
+async def periodic():
+    """Catch up on startup, then check while this web service is awake."""
+    while True:
+        try:
+            await asyncio.to_thread(tick)
+        except Exception:
+            logger.exception("Embedded scheduler unavailable")
+        await asyncio.sleep(900)
 
 
 if __name__ == "__main__":

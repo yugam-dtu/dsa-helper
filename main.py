@@ -1,4 +1,8 @@
+import asyncio
+import os
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from time import monotonic
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -20,10 +24,60 @@ from sqlalchemy.orm import Session
 import auth
 import leetcode
 import practice
+import worker
 from database import Problem, User, get_db
 from leetcode import SLUG, SyncError
 
-app = FastAPI(title="DSA Practice Tracker")
+
+@asynccontextmanager
+async def lifespan(app):
+    # Single-process hosting only. Compose and local.sh have a separate worker.
+    async with asyncio.TaskGroup() as group:
+        job = None
+        if os.getenv("EMBED_WORKER") == "1":
+            job = group.create_task(worker.periodic())
+        try:
+            yield
+        finally:
+            if job:
+                job.cancel()
+
+
+app = FastAPI(title="DSA Practice Tracker", lifespan=lifespan)
+requests_by_ip = {}
+
+
+@app.middleware("http")
+async def limit_sensitive_requests(request: Request, call_next):
+    # One web process, one minute windows. Use a shared limiter before scaling out.
+    route = request.url.path.rstrip("/")
+    limits = {"/signup": 4, "/login": 12, "/sync": 4, "/me/leetcode": 4}
+    if (
+        os.getenv("PUBLIC_DEMO") == "1"
+        and route in limits
+        and request.method in ("POST", "PUT")
+    ):
+        now = monotonic()
+        key = (request.client.host if request.client else "unknown", route)
+        start, count = requests_by_ip.get(key, (now, 0))
+        if now - start >= 60:
+            start, count = now, 0
+        if count >= limits[route]:
+            return JSONResponse(
+                {"detail": "Too many attempts. Wait one minute."},
+                429,
+                headers={"Retry-After": "60"},
+            )
+        if len(requests_by_ip) >= 4096:
+            for old, (since, _) in list(requests_by_ip.items()):
+                if now - since >= 60:
+                    del requests_by_ip[old]
+            if key not in requests_by_ip and len(requests_by_ip) >= 4096:
+                return JSONResponse({"detail": "Please try again later."}, 429)
+        requests_by_ip[key] = (start, count + 1)
+    return await call_next(request)
+
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
 DB = Annotated[Session, Depends(get_db)]
 Me = Annotated[User, Depends(auth.current_user)]

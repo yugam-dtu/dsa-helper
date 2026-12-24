@@ -622,3 +622,51 @@ exposure. The other measures reported need for help.
 **Exercise.** In practice.py change the seven-day strip to 14 days.
 Update the matching assertion in test_current_streak, then run
 `./local.sh test`. Ask me to check both files when ready.
+
+## Milestone 9 — Prepare Git and Railway
+
+Git records versions locally. A commit is a named snapshot. Pushing sends
+commits to a remote such as GitHub. Deployment builds and starts that version
+on a host. These are separate actions. The first local snapshot uses a project
+author because this Mac's default Git identity contained the machine name.
+.gitignore excludes local secrets, database storage, exports and tools.
+
+For the hosted demo, use the Railway instructions in README.md. The existing
+local Mac and Compose commands still use a standalone worker.
+
+```text
+GitHub → Railway Docker build → Alembic upgrade → web app + optional worker
+                                                      ├─ PostgreSQL
+                                                      └─ private alfa → LeetCode
+```
+
+- railway.toml describes the Docker build, migration, port, health probe and
+  restart settings. It keeps the web deployment settings alongside the code.
+  Compose remains useful for local containers.
+- database.py selects psycopg 3 for a hosted PostgreSQL URL and hides query
+  parameters in database errors. This avoids manually editing a connection
+  string containing a password.
+- main.py uses FastAPI's lifespan hook to start one optional task. worker.py
+  runs the existing tick in a thread so network waits do not block the event
+  loop. When EMBED_WORKER is 1, it checks on startup and every 15 minutes.
+  It still honors each user's four-hour due time. A sleeping host delays work.
+  A separate always-on worker would cost another service.
+- PUBLIC_DEMO enables a one-minute request counter for each client address
+  and sensitive route. It returns 429 after too many requests. A shared
+  store would be needed for multiple web processes. A proxy can cause
+  several people to share an address.
+- test_tracker.py verifies that the embedded job starts and that excessive
+  signup requests are throttled without blocking the health endpoint.
+
+**What changed during setup.** A separate worker would exceed the free
+three-service limit after the trial. Combining it with the web process
+keeps the app, database and alfa within that count. All 18 local tests
+passed. A successful local run cannot verify a remote build or outbound
+access from a limited trial.
+
+**Interview.** Does git commit put a website online? No, it saves a local
+version. Why run migrations before serving? New code can require new
+columns. Why keep alfa private? Only the tracker needs to call it.
+
+**Exercise.** In the demo limiter change the signup allowance to five per
+minute, then update test_demo_throttle and run ./local.sh test.

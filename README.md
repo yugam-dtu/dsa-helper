@@ -60,3 +60,36 @@ overlap. The daily streak counts UTC days with any public LeetCode
 submission. Read **What to practice today** for recommendations and
 **How are my revisions picked?** for the schedule. See milestone 8 in
 [NOTES.md](NOTES.md) for the rules and a full example.
+
+## Railway demo deployment
+
+Use one web replica and three services. Keep the database and alfa private.
+The cloud database starts empty. Local accounts, passwords and history
+stay on the Mac. Never commit a .env file or paste secrets into the README.
+
+1. Add a Railway PostgreSQL service named `Postgres`.
+2. Build the [alfa service](https://github.com/alfaarghya/alfa-leetcode-api)
+   from its own Dockerfile as `alfa`, using the revision pinned in
+   compose.yaml where possible. Set PORT to 3000 and keep it private.
+3. Connect the tracker repo as the web service. Use these service variables.
+   Set JWT_SECRET to a fresh random value of at least 32 characters using a
+   secret generator. Keep it stable between deploys.
+
+   | Variable | Value |
+   | --- | --- |
+   | DATABASE_URL | `${{Postgres.DATABASE_URL}}` |
+   | ALFA_URL | `http://${{alfa.RAILWAY_PRIVATE_DOMAIN}}:3000` |
+   | EMBED_WORKER | `1` |
+   | PUBLIC_DEMO | `1` |
+
+4. railway.toml runs migrations before starting the app. Confirm the build,
+   private database connectivity and ability to fetch public data from alfa.
+   Only the web service needs a public HTTPS domain. Test an invalid handle,
+   signup, login and two consecutive syncs before sharing the URL.
+
+On a sleeping service, sync resumes when it wakes. Free credits can run
+out. See [Railway's plan limits](https://docs.railway.com/pricing/free-plan).
+The in-memory demo limiter resets on restart and depends on the client
+address reported by the server. It is intended for a small demo. Before
+a wider rollout verify proxy settings, add shared abuse controls, backups,
+monitoring, and account recovery.
