@@ -192,10 +192,14 @@ def checked_handle(handle):
 
 @app.post("/signup", status_code=201)
 def signup(data: Signup, db: DB):
+    try:
+        stats = leetcode.preview_stats(data.leetcode)
+    except SyncError as exc:
+        raise HTTPException(exc.code, str(exc)) from exc
     user = User(
         login=data.login.lower(),
         joined_at=datetime.now(UTC),
-        stats=checked_handle(data.leetcode),
+        stats=stats,
         leetcode=data.leetcode,
         next_sync=datetime.now(UTC),
         password_hash=auth.hasher.hash(data.password.get_secret_value()),
@@ -372,7 +376,9 @@ def preview(data: Profile):
         stats = leetcode.preview_stats(data.leetcode)
     except SyncError as exc:
         raise HTTPException(exc.code, str(exc)) from exc
-    topics = recommend.topic_order(stats, [])
+    topics = [
+        name for name in recommend.topic_order(stats, []) if recommend.supported(name)
+    ]
     return {"topics": topics[:3], "solved": stats.get("solved")}
 
 

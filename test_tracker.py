@@ -546,3 +546,48 @@ def test_no_forced_probability(monkeypatch):
         [{"id": "cf:1:A", "topic": "dp", "probability": None}],
     )
     assert not result["problems"] and result["alternatives"]
+
+
+def test_return_and_pilot_limit(client):
+    account = register(client)
+    get_session = app.dependency_overrides[get_db]
+    from sqlalchemy import select
+
+    sessions = get_session()
+    db = next(sessions)
+    try:
+        user = db.scalar(select(User).where(User.login == account["login"]))
+        user.joined_at = datetime.now(UTC) - timedelta(days=6)
+        for _ in range(10):
+            db.add(
+                User(
+                    login=uuid4().hex,
+                    password_hash="unused",
+                    leetcode="demo",
+                    next_sync=datetime.now(UTC),
+                    pilot={"joined": True},
+                )
+            )
+        db.commit()
+        assert client.post("/pilot").status_code == 409
+        client.get("/practice")
+        db.refresh(user)
+        assert not user.returned_day7
+        user.joined_at = datetime.now(UTC) - timedelta(days=7)
+        db.commit()
+        client.get("/practice")
+        db.refresh(user)
+        assert user.returned_day7
+    finally:
+        sessions.close()
+
+
+def test_preview_and_first_suggestion_agree(client):
+    assert (
+        client.post("/preview", json={"leetcode": "Public_User"}).json()["topics"][0]
+        == "Stack"
+    )
+    register(client)
+    picks = client.get("/recommendations").json()
+    assert picks["topic"] == "stack"
+    assert "solved 1 in Stack" in picks["problems"][0]["reason"]

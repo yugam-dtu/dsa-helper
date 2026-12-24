@@ -23,6 +23,13 @@ TOPICS = {
 }
 
 
+def supported(name):
+    name = name.lower()
+    if name in TOPICS:
+        return name
+    return next((k for k in TOPICS if k == name.removesuffix("s")), None)
+
+
 def topic_order(stats, rows):
     weak = [w["topic"] for w in practice.weak_topics(rows)]
     tags = sorted(
@@ -36,18 +43,23 @@ def topic_order(stats, rows):
 def leetcode_choices(user, rows):
     order = topic_order(user.stats, rows)
     known = {p.slug for p in rows}
+    hints = {w["topic"]: w for w in practice.weak_topics(rows)}
+    counts = {
+        t["tagName"]: t["problemsSolved"]
+        for group in (user.stats or {}).get("skills", {}).values()
+        for t in group
+    }
     choices = []
     for name in [*order, *TOPICS]:
-        key = next(
-            (
-                k
-                for k in TOPICS
-                if k == name.lower().removesuffix("s") or k == name.lower()
-            ),
-            None,
-        )
+        key = supported(name)
         if not key:
             continue
+        reason = f"Practice {key} with a problem outside your log."
+        if name in hints:
+            w = hints[name]
+            reason = f"You needed hints on {w['hints']} of {w['rated']} rated {name} problems."
+        elif name in counts:
+            reason = f"You’ve solved {counts[name]} in {name}. It’s one of your least practiced topics in this list."
         for slug in TOPICS[key].split():
             if slug in known:
                 continue
@@ -59,11 +71,7 @@ def leetcode_choices(user, rows):
                     "topic": key,
                     "url": f"https://leetcode.com/problems/{slug}/",
                     "probability": None,
-                    "reason": (
-                        "A hint or low topic count put this on your practice list."
-                        if name in order
-                        else "A starter problem outside your practice log."
-                    ),
+                    "reason": reason,
                 }
             )
     return choices

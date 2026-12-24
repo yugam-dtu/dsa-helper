@@ -1021,3 +1021,7 @@ A local dump restored into a separate database with schema revision 040_pilot. T
 **Quiz.** Why exclude accounts that have not finished their seventh day from the return rate?
 
 **Exercise.** Change the wording of the two empty states in Today so a beginner understands the difference between no review due and no new pick. Rebuild the bundle and ask me to check it.
+
+### Live check and first correction
+
+The preview took 0.4 seconds in one production check. It returned rare tags including Iterator and Suffix Array, which had no matching starter exercise. The preview now ranks topics we can actually suggest and the signup request obtains the same public skill counts. The suggestion explains the count or hint record. A regression test checks the first choice against the preview. The live Codeforces check took 8.7 seconds, produced zero in-band problems and five clearly unscored alternatives for the QA handle. We removed the test link afterward. These are single timings, not service guarantees. Additional tests simulate the tenth pilot place being filled and a dashboard visit on days six and seven.

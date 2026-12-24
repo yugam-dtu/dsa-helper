@@ -15,8 +15,8 @@ function Preview() {
 			const info = await api("/preview", "POST", { leetcode: handle.trim() });
 			setMessage(
 				info.topics.length
-					? "Least practiced topics by public solve count"
-					: "No public topics available yet.",
+					? "Practice topics with your lowest public solve counts"
+					: "No supported public topics available yet.",
 			);
 			setTopics(info.topics);
 		} catch (e) {
@@ -30,7 +30,7 @@ function Preview() {
 			<label htmlFor="tryHandle">Find your weak topics before signing up</label>
 			<div>
 				<input
-					id="tryHandle"
+					id="tryHandle" disabled={loading}
 					required
 					maxLength={50}
 					autoCapitalize="none"
