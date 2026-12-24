@@ -1025,3 +1025,13 @@ A local dump restored into a separate database with schema revision 040_pilot. T
 ### Live check and first correction
 
 The preview took 0.4 seconds in one production check. It returned rare tags including Iterator and Suffix Array, which had no matching starter exercise. The preview now ranks topics we can actually suggest and the signup request obtains the same public skill counts. The suggestion explains the count or hint record. A regression test checks the first choice against the preview. The live Codeforces check took 8.7 seconds, produced zero in-band problems and five clearly unscored alternatives for the QA handle. We removed the test link afterward. These are single timings, not service guarantees. Additional tests simulate the tenth pilot place being filled and a dashboard visit on days six and seven.
+
+## Milestone 16 — 5,000-user comparison
+
+The [audit](docs/codeforces-5000.md) retained 930,323 examples from 4,731 people. Of these, 675,424 were eligible for training. The full sample contains 93,216 test-period examples, but the [comparison](docs/results.md) uses the original 39,510. Otherwise a change in test difficulty might look like a model improvement. We also kept the original 59,509 calibration rows.
+
+The same CPU trainer wrote [the new calibration bins](docs/metrics-5000.json). LightGBM AUC rose from 0.6864 to 0.6873. Log loss fell from 0.2070 to 0.2067. That is a small change. We have not established statistical significance. Only 54 test predictions from 29 users fell between 50% and 70%, and 42 were accepted. Despite collecting more people, representation in this band remains poor. The comparison uses rolling histories, so later features may use earlier outcomes only after their windows finish.
+
+**Interview question.** Why can a larger training set produce similar results? A limited set of features can miss important information such as difficulty differences across contests. More rows do not supply that missing information.
+
+**Exercise.** Find the smaller equal-user log loss for the two richer 5,000-user models in the table. Explain why this differs from choosing the best average loss per attempt.

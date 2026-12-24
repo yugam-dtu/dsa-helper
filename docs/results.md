@@ -9,6 +9,9 @@ All runs use the same 59,509 validation and 39,510 test attempts from the first 
 | 2,000 | 268,066 | Rating only | 0.5577 | 0.2175 | 0.0071 | 0.3432 | 0 | — |
 | 2,000 | 268,066 | Logistic regression | 0.6783 | 0.2109 | 0.0071 | 0.3259 | 210 | 83.3% |
 | 2,000 | 268,066 | LightGBM | 0.6864 | 0.2070 | 0.0065 | 0.3335 | 63 | 81.0% |
+| 5,000 | 675,424 | Rating only | 0.5577 | 0.2176 | 0.0071 | 0.3434 | 0 | — |
+| 5,000 | 675,424 | Logistic regression | 0.6784 | 0.2108 | 0.0073 | 0.3270 | 207 | 84.1% |
+| 5,000 | 675,424 | LightGBM | 0.6873 | 0.2067 | 0.0064 | 0.3345 | 54 | 77.8% |
 
 At 2,000 users LightGBM ranks attempts better than either linear model and improves average log loss. Logistic regression has lower loss when each user counts equally. Neither result proves that one model is better for a new student.
 
@@ -21,3 +24,4 @@ AUC measures ranking. Log loss penalizes confident mistakes. ECE is the count-we
 ## Evidence
 
 - 2,000 users · [sample audit](codeforces-2000.md) · [metrics and calibration bins](metrics-2000.json)
+- 5,000 users · [sample audit](codeforces-5000.md) · [metrics and calibration bins](metrics-5000.json)
