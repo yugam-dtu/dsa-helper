@@ -670,3 +670,47 @@ columns. Why keep alfa private? Only the tracker needs to call it.
 
 **Exercise.** In the demo limiter change the signup allowance to five per
 minute, then update test_demo_throttle and run ./local.sh test.
+
+## Milestone 10 — Public demo and walkthrough
+
+The landing page now explains the problem before asking for an account.
+static/index.html includes a small Two Sum example, the video player,
+a text walkthrough and an account dialog. The example buttons in
+static/app.js change only sample text. They never write to the database.
+static/style.css rearranges the columns for smaller screens. static/mark.svg
+is the Recall icon.
+
+static/recall.mp4 is an original 23-second silent motion graphic. The
+scenes use drawn shapes, animated type, clicks, camera moves and wipes.
+static/poster.jpg shows the opening before playback. The player loads
+the clip on demand. test_main.py requests the first 32 bytes to check
+that a browser can seek through the video. A full video loaded at startup
+would waste bandwidth on visitors who only want to sign in.
+
+README.md uses docs/cover.svg for the title and docs/tour.gif for a
+short looping preview linked to the MP4. GitHub can display the GIF
+without a custom script. docs/SETUP.md keeps installation details
+separate from the introductory walkthrough.
+
+**Deployment.** The live instance uses Railway PostgreSQL, the author's
+alfa Docker image at version 2.0.4 and a Python 3.12 web service. The
+Railway integration couldn't access the GitHub repo directly. The live
+service downloads a pinned public GitHub archive, checks its SHA-256
+digest, installs dependencies, runs Alembic and starts Uvicorn. Updating
+main alone does not update that pinned release. Change the pinned
+revision and digest together for each release. A connected GitHub
+deployment using the Dockerfile and railway.toml would move installation
+to build time. Remove the archive startup override when switching.
+
+**What broke.** A passing health check missed an internal network
+problem. Signup returned 503 until we set PORT=3000 explicitly on alfa.
+A live sample then returned 20 acceptances, 19 unique problems and zero
+new entries on replay. Verify signup and the sync flow after deployments.
+
+**Interview.** Why use an immutable commit? We can identify the exact
+code running. Why test byte ranges? A player can request part of the
+file without downloading it all again.
+
+**Exercise.** Update the example feedback for a hint to explain which
+part of Two Sum to recall. Click both choices and check that neither
+changes a real account.

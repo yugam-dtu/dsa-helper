@@ -322,6 +322,7 @@ function renderInsights(info) {
 
 function openAccount(create) {
 	if (signup !== create) el("toggle").click();
+	el("movie").pause();
 	el("access").showModal();
 	el("auth").elements.login.focus();
 }
@@ -336,3 +337,11 @@ on("soloDemo", "click", () => {
 	el("demoResult").textContent =
 		"Next review · In 3 days. Another solo solve earns 7 days.";
 });
+
+el("watch").addEventListener("click", () => {
+	el("film").scrollIntoView({ block: "center" });
+	el("movie")
+		.play()
+		.catch(() => el("movie").focus());
+});
+if (location.hash === "#film") el("movie").scrollIntoView({ block: "center" });
