@@ -819,3 +819,76 @@ would have been unavailable when the decision was made.
 **Exercise.** In test_cf_link_and_cache, add a fourth unique submission
 that is accepted on a different contest with the same problem index.
 Update the expected counts. Run `./local.sh test` and ask me to check it.
+
+## Milestone 12 — Codeforces data pilot
+
+### What are we trying to learn?
+
+Before someone submits code for the first time on a problem, can we estimate their chance of an accepted submission within seven days? This step checks whether we can build useful examples from public records. The [pilot report](docs/codeforces-200.md) contains counts. Recall still uses its existing review schedule. No success predictions appear in the app.
+
+An **example** is one person trying one problem. A **label** is the answer we later observe. A **feature** is a fact we could have known when making the prediction. For example, a rating published yesterday could be a feature. Tomorrow’s accepted submission can establish the label. Giving that answer to the model as a feature is called data leakage.
+
+### Where the data goes
+
+```mermaid
+flowchart TD
+  A[Student connects handle] --> B[FastAPI checks login]
+  B --> C[Existing Codeforces sync]
+  C --> D[PostgreSQL account snapshot]
+  E[Three public contest rating lists] --> F[Pick 40 people per group]
+  F --> G[Download public submissions and rating updates]
+  G --> H[Private compressed files on the Mac]
+  H --> I[Check one user at a time]
+  I --> J[Aggregate Markdown report]
+```
+
+The live sync needs only a small recent snapshot. Using its 100 submissions to find first attempts could turn a retry into a new problem. The research command therefore pages back through public history. It runs in this repo on the Mac, outside the web request and the scheduled account sync. It does not sample tracker accounts or need anyone’s login.
+
+### Files and choices
+
+- **`ml/__init__.py`** tells Python these files form a package. Use `python -m ml.collect` from the project folder so both commands share the same code. Putting a long download in FastAPI would tie up the server.
+- **`ml/collect.py`** uses the existing HTTP client `httpx2` to call [contest.ratingChanges](https://codeforces.com/apiHelp/methods#contest.ratingChanges), [user.status](https://codeforces.com/apiHelp/methods#user.status) and [user.rating](https://codeforces.com/apiHelp/methods#user.rating). The endpoints supply contest results, submissions and historical rating changes. We avoid scraping profile pages because the API provides structured fields and timestamps.
+- **Sampling** uses contests 2053, 2048 and 2051. We found 35,069 distinct handles ignoring letter case. For each we use the last rating among those events dated before 1 January 2025 UTC. This determines a sampling group only. Selecting people by today’s rating would let later performance influence selection. Historical records fetched today can still reflect renames, removals or corrections.
+- **`random.Random(173)`** shuffles each sorted group in a repeatable order. We take turns across five groups. At 200 this gives 40 each. The larger runs reuse those people and extend the sample. If a handle is explicitly missing, the next candidate comes from that group. A random sample of all participants would preserve the natural mix better but give fewer examples for smaller groups. Equal user counts still let very active users contribute more examples. Report both per-user and per-example results later.
+- **Pacing** uses `time.monotonic()` to measure elapsed time and saves the next permitted wall-clock time across restarts. The collector starts calls at least 2.05 seconds apart and retries temporary errors up to five total attempts. A rate limit can increase the wait. Access denied stops the job. Python’s `fcntl` lock keeps two local collectors from running together on macOS or Linux. A shared service would need coordination across machines. This lock covers the offline job only.
+- **Storage** uses Python’s `pathlib` for paths, `json` for simple lists and `gzip` to shrink them. Each finished file replaces a temporary file. On restart a missing file gets fetched again. Pages contain up to 10,000 submissions. The collector merges overlapping pages by submission ID and sorts by time then ID. It holds one history at a time. Keeping everything in memory would grow with the sample. A database could help with concurrent queries later.
+- **`.gitignore`** keeps `.cf-data/` and PyCharm’s `.idea/` out of Git. The local roster contains public handles and the cache includes linkable IDs. Treat them as personal data. Compression is reversible. Only publish totals. The existing Docker allowlist leaves the research cache out of the image.
+- **`ml/audit.py`** uses `Counter` to add totals and `bisect_left` to count rating updates strictly earlier than a submission. A tied timestamp gives no evidence the rating was available. The audit rejects duplicate IDs, unordered histories and dates beyond the snapshot. The report is generated from the cache so it needs no network.
+- **`ml/test_collect.py`** uses pytest’s temporary folders, a fake clock and invented API responses. We can simulate an outage, a 429 response and a restart without consuming API requests. **`test_tracker.py`** also checks that problem B in two different contests counts as two distinct problems in account sync.
+- **`README.md`**, **`docs/codeforces-200.md`** and **`static/index.html`** link the commands, results and app FAQ so readers can see what is currently measured. A prediction badge would be premature.
+
+### How to read a seven-day example
+
+1. Keep visible individual programming submissions with a contest ID. Use the pair of contest ID and problem index to identify a problem. Shared problems across different contest IDs may still appear twice. Team submissions and unseen private attempts are outside this definition.
+2. Find the earliest retained submission over the whole history. Only then check whether it falls in 2025 or later. Otherwise a December failure and a January retry could look like a brand-new attempt.
+3. Suppose a first submission was Monday at noon UTC. Count an OK verdict on that submission or any submission through the following Monday at noon. Even an immediate success needs the full observation window for inclusion. Otherwise recent fast successes would skew the data. Drop windows containing missing or TESTING verdicts. Verdicts are what the API reported when downloaded. A later rejudge could change them.
+4. Keep the first verdict, future retries, and future ratings out of prediction inputs. We did not save current problem difficulty or tags as historical features. We need evidence of when a value was known. Codeforces cannot tell us who opened a problem and never submitted. The eventual prediction is conditional on submitting.
+5. For later training, split examples by date with seven days for outcomes to mature before each boundary. Keep the evaluation dates and users fixed across sizes. Compare a rating-only baseline, logistic regression and LightGBM. Check ranking with AUC, probability errors with log loss and whether predicted percentages match observed frequencies with calibration.
+
+### Running and resuming
+
+```sh
+.venv/bin/python -m ml.collect --users 200
+.venv/bin/python -m ml.audit --users 200
+.venv/bin/python -m pytest ml -q -W error
+./local.sh test
+```
+
+Use the same collection command after an interruption. The roster freezes the cutoff once. A rerun in an empty folder will have a different cutoff. Check the report before increasing the size to 2000, then 5000, then 10000. Each stage requires the preceding collection to exist. Two calls per user at 2.05 seconds apart mean about 11 hours 23 minutes for 10,000 users from scratch, before extra pages, retries or outages.
+
+### What broke and how we checked the fix
+
+The sampling test initially expected the contest response order of handle, time, rating. The saved roster uses handle, rating, time. We checked both layouts and corrected the assertion. A simulated outage after page one confirmed the next run starts from page two. A repeated ID in two pages contributes once. A fake 429 with a twelve-second wait checks that retries respect the delay.
+
+### Interview practice
+
+- **Why keep inactive users in the report?** Dropping them hides how many sampled people the model cannot learn from.
+- **Why use a date split?** A random split can let later behavior help predict the past.
+- **Why keep revision separate?** A previously solved problem tests recall. Our proposed model targets first submissions on new problems.
+- **Why test a small sample first?** A broken rule can waste hours of downloads and invalidate every comparison.
+
+**Your exercise.** In `ml/test_collect.py`, in `test_seven_day_window`, move the successful retry for contest 3 from `WEEK + 1` to `WEEK`. Predict which expected count changes. Edit that count and run the offline tests. Ask me to check the diff.
+
+### Pilot verification
+
+On the arm64 Mac the collector logged 403 calls including the three contest lists. The shortest recorded interval was 2.05058 seconds. Repeating the command used zero new calls. All 200 sampling ratings and timestamps matched the corresponding histories. The 8.2 MB cache held 218,245 submissions and 9,985 rating updates. Of 200 people, 188 contributed 31,557 eligible examples. There were 29,248 successes and 2,309 failures. The remaining 12 people had no eligible example. Another 128 user–problem pairs were too recent to label. All 34 project tests passed. We cannot verify invisible attempts, historical verdict changes or performance on new students. The 92.7% solve rate makes raw accuracy misleading. No model was trained in this step.

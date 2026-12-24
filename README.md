@@ -36,6 +36,21 @@ cached for five minutes. Unlink to remove it. These counts are separate
 from LeetCode reviews. Prediction models have not been trained yet.
 [Read the implementation notes](NOTES.md#milestone-11--connect-a-codeforces-account).
 
+### Codeforces research pilot
+
+[Read the 200-user report](docs/codeforces-200.md) · [Study design and tests](NOTES.md#milestone-12--codeforces-data-pilot)
+
+We’re checking whether public history can help choose a new problem. The first step counts how often someone gets accepted within seven days of their first visible submission. Existing review reminders stay separate.
+
+Run these commands from the project folder with the project environment installed. The first downloads public data and resumes from a private cache. The second prints aggregate results.
+
+```sh
+.venv/bin/python -m ml.collect --users 200
+.venv/bin/python -m ml.audit --users 200
+```
+
+The planned model comparisons use 2,000, 5,000 and 10,000 users. The pilot measures data coverage only.
+
 ## How a review works
 
 Imagine solving Two Sum on Monday at 10 AM. Your first review is due Tuesday at 10 AM. You actually revisit it Wednesday at noon. What happens then?

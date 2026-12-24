@@ -358,6 +358,7 @@ def test_cf_link_and_cache(client, monkeypatch):
                     raw,
                     dict(raw, id=11),
                     dict(raw, id=12, verdict="WRONG_ANSWER"),
+                    dict(raw, id=13, problem={"contestId": 21, "index": "B"}),
                 ],
             },
         )
@@ -365,7 +366,7 @@ def test_cf_link_and_cache(client, monkeypatch):
     monkeypatch.setattr(codeforces.httpx2, "get", get)
     monkeypatch.setattr(codeforces.time, "sleep", waits.append)
     result = client.put(path, json={"handle": "student"}).json()["codeforces"]
-    assert result["submissions"] == 3 and result["solved"] == 1
+    assert result["submissions"] == 4 and result["solved"] == 2
     assert "rows" not in result
     assert client.post("/sync").json()["codeforces"] == result
     assert client.get("/practice").json()["problems"] == []
