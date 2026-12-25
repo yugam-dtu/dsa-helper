@@ -962,7 +962,7 @@ brew install libomp
 .venv/bin/python -m ml.report > docs/results.md
 ```
 
-Repeat collection, audit and training at 5000 and 10000. Keep the same roster, cutoff and source versions. Training writes private model files to `.cf-data/`. The published compact tree file in `ml/model.json` comes from the 2,000-user run. A larger model should earn deployment through an independent check. Repeated comparisons on one test period make it less useful for future tuning.
+Repeat collection, audit and training at 5000 and 10000. Keep the same roster, cutoff and source versions. Training writes private model files to `.cf-data/`. The initial compact tree file in `ml/model.json` came from the 2,000-user run. Milestone 17 describes the final deployment choice. A larger model should earn deployment through an independent check. Repeated comparisons on one test period make it less useful for future tuning.
 
 ### What is inside
 
@@ -1035,3 +1035,17 @@ The same CPU trainer wrote [the new calibration bins](docs/metrics-5000.json). L
 **Interview question.** Why can a larger training set produce similar results? A limited set of features can miss important information such as difficulty differences across contests. More rows do not supply that missing information.
 
 **Exercise.** Find the smaller equal-user log loss for the two richer 5,000-user models in the table. Explain why this differs from choosing the best average loss per attempt.
+
+## Milestone 17 — 10,000 users and deployment check
+
+The [final audit](docs/codeforces-10000.md) confirms 2,000 people per rating group, 11,698,143 submission records, 530,236 rating updates and 1,896,222 eligible first attempts. Of 10,000 accounts, 9,495 contributed at least one example and 9,417 contributed training examples. The cache used 383 MB on this Mac. The 20,045 logged calls were spaced at least two seconds apart. Replaying the collector needed zero network calls. The lock blocked an accidental second collector during collection. We improved the message to explain how to read existing reports while a download runs.
+
+**How we chose the release.** Read [all nine comparisons](docs/results.md) and [the 10,000-user calibration bins](docs/metrics-10000.json). The final model used 1,367,180 training rows. The 5,000 and 10,000 runs used the original validation and test populations. The larger LightGBM model showed small gains in ranking, average loss and ECE. Equal weighting per user still favors logistic regression over LightGBM. Larger samples alone have not fixed our limited difficulty signal.
+
+**Second check.** Run `.venv/bin/python -m ml.check_release` after the three training commands. This reads cached histories for the remaining 8,000 accounts and runs the actual lightweight tree evaluator for the 2,000 and 10,000 models on their later test examples. [The output](docs/release-check.json) contains only aggregates. The larger model had slightly better AUC and average log loss, although equal-user loss was slightly worse. For a practice recommender that ranks attempts, we chose the 10,000-user model and kept the uncertainty warning. It still returns fewer than five predictions when the evidence is weak. A separate future cohort is needed to check new students.
+
+**Deployment.** We copied the verified compact file from `.cf-data/10000-LightGBM.json` to `ml/model.json`. The model contains numeric splits and leaf scores. The private roster and raw histories stay out of Git. Rebuild the report with `.venv/bin/python -m ml.report > docs/results.md`. The written interpretation describes this frozen run. Recheck it if you change the data.
+
+**Interview question.** Does 69.3% success across a group of predictions prove that every 60% estimate is accurate? No. A group average can hide errors for particular ratings or problem types.
+
+**Exercise.** In `ml/test_features.py`, add a rating update one second after the attempt and confirm the earlier feature vector stays unchanged. Run `.venv/bin/python -m pytest ml -q`.

@@ -39,9 +39,9 @@ from LeetCode reviews.
 
 Preview your least-practiced LeetCode topics before signup. After signing in, **Today** shows one due review when available and up to two fresh practice problems. Open **Why this problem?** when you want a topic hint. Record how it went, see your weekly chart, or join the first ten volunteers under **Student pilot**. We ask what confused you. Please leave private information out of feedback.
 
-Codeforces estimates are experimental. The model uses historical ratings and practice patterns. It rarely produces five trustworthy matches in the 50–70% range. Recall lists unscored alternatives separately. LeetCode suggestions use topic rules. Review dates always follow the existing schedule.
+The experimental Codeforces model trained on 1,367,180 examples from a sample of 10,000 accounts. It reached 0.688 AUC on the fixed test set versus 0.558 for the rating-only baseline. The model uses historical ratings and practice patterns. It rarely produces five trustworthy matches in the 50–70% range. Recall lists unscored alternatives separately. LeetCode suggestions use topic rules. Review dates always follow the existing schedule.
 
-**[Model results and calibration](docs/results.md)** · [Pilot data](docs/codeforces-200.md) · [2,000-user audit](docs/codeforces-2000.md) · [Training instructions](NOTES.md#milestone-14--measuring-the-recommender)
+**[Model results and calibration](docs/results.md)** · [Pilot data](docs/codeforces-200.md) · [10,000-user audit](docs/codeforces-10000.md) · [Training instructions](NOTES.md#milestone-14--measuring-the-recommender)
 
 For UI changes, run `cd ui && npm ci && npm run build`. The compiled React assets ship with FastAPI. Use **Delete account and data** to remove your tracker account. See [pilot operations](NOTES.md#milestone-15--student-pilot) for retention definitions, backups and limitations.
 
