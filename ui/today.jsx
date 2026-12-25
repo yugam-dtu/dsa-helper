@@ -379,7 +379,9 @@ function Today({ me, data }) {
 	});
 	const charts = (
 		<>
-			<Heatmap dates={solveDays} />
+			<Heatmap dates={solveDays} activity={data.leetcode_activity}
+                cfDates={me.codeforces ? Object.values(cf.plan?.cf_dates ?? data.cf_dates ?? {}) : null}
+                pending={!cf.plan && !cf.error} failed={!!cf.error} />
 			<Progress dates={solveDays} />
 		</>
 	);

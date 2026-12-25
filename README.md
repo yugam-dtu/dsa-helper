@@ -23,7 +23,7 @@
 
 Today shows the next unchecked problem on each sheet alongside LeetCode and Codeforces suggestions. Filter CP-31 by rating and topic. A2Z includes TUF links and 274 LeetCode matches. Related A2Z exercises on a CP-31 row are separate practice.
 
-The green calendar uses the latest known dated solve per problem over 365 UTC days. Tap a day for its count. Older LeetCode history may be incomplete because each sync sees only 20 recent accepts.
+The LeetCode calendar shows daily public submission counts, including unsuccessful attempts. Codeforces shows the latest known acceptance per eligible problem. Logged solves uses the latest known dated solve per problem over 365 UTC days. Tap a day for its count. Older LeetCode history may be incomplete because each sync sees only 20 recent accepts.
 
 ## How well does it predict a solve?
 

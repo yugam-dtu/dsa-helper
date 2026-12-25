@@ -117,7 +117,7 @@ def calendar_days(username, year):
     if not isinstance(raw, dict):
         raise TypeError
     return {
-        datetime.fromtimestamp(int(key), UTC).date()
+        datetime.fromtimestamp(int(key), UTC).date(): int(count)
         for key, count in raw.items()
         if int(count) > 0
     }
@@ -129,17 +129,16 @@ def profile_stats(username):
         solved = verify_handle(username)
         skills = Groups.model_validate(read(f"/{username}/skill")).model_dump()
         days = calendar_days(username, today.year)
-        # Carry a New Year streak across the calendar boundary.
-        year = today.year
-        cursor = today if today in days else today - timedelta(days=1)
-        while cursor in days:
-            cursor -= timedelta(days=1)
-        if cursor.year < year or today.timetuple().tm_yday < 7:
-            days |= calendar_days(username, year - 1)
+        first = today - timedelta(days=364)
+        # Cover the rolling year and streaks crossing January 1.
+        days = calendar_days(username, today.year - 1) | days
         return {
             "solved": solved,
             "skills": skills,
             "days": sorted(d.isoformat() for d in days),
+            "submissions": {
+                d.isoformat(): count for d, count in days.items() if first <= d <= today
+            },
             "updated": datetime.now(UTC).isoformat(),
         }
     except (ValueError, TypeError, OverflowError, OSError) as exc:

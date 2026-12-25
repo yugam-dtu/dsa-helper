@@ -1138,3 +1138,13 @@ The first retro release still played the earlier green film. The new motion/tour
 **Checking changes.** static/today.js is the built React bundle. motion/tour.py renders the updated example in static/recall.mp4 and docs/tour.gif. test_tracker.py checks date handling. All 52 tests passed. ui/layout.cjs ran with typical and long text at 12 browser widths from 320 to 1440 pixels, including signing back in via the CP-31 link.
 
 **Interview practice.** Why use a map keyed by problem ID? Multiple sources can report one solve. Why retain a date instead of a boolean? A check tells us completion but cannot tell us which day to colour. Exercise — predict the calendar counts if A was solved Monday and again Tuesday and B was solved Tuesday. Check your answer against calendar_days.
+
+## Milestone 25 — Profile history in the heatmap
+
+**Why three views?** A submission is a try. A solve means an accepted answer. Three wrong attempts and one success give four submissions and one solve. Adding the two measures would make the total misleading.
+
+**Sync workflow.** The scheduled worker and Sync now both use leetcode.py. We used to keep only active dates for streaks. Now we request this year and the previous year, decode the public submissionCalendar and keep counts for the last 365 UTC days. January needs the previous year too. The existing stats JSON stores the counts without a schema change. If a profile request fails, practice.py keeps the previous snapshot. Public counts cannot reconstruct old problem names or verdicts. Recent accepted imports stay limited to 20 per sync.
+
+**Where to look.** main.py returns the signed-in user's counts and cached Codeforces dates. ui/today.jsx passes them to ui/Heatmap.jsx, which switches between logged solves, LeetCode submissions and Codeforces solves. The existing recommendation request fills in eligible public Codeforces history. A problem solved twice contributes only its latest acceptance. A separate submission history table would help track retries but would need additional data. The buttons use static/studio.css. static/index.html loads the rebuilt static/today.js.
+
+**Testing and interview practice.** test_tracker.py checks the 365-day cutoff and that attempts never create reviews. ui/layout.cjs switches sources across phone and desktop sizes. Why distinguish missing from empty data? A missing calendar needs a sync. An empty calendar can be a successful sync with zero activity. Exercise — change the test to 12 submissions and predict which counts should stay zero.

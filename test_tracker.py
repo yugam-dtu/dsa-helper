@@ -709,3 +709,31 @@ def test_cf_calendar_dates():
         ],
     )
     assert dates == {"cf:1:A": today.date().isoformat()}
+
+
+def test_calendar_counts_are_not_solves(client, monkeypatch):
+    register(client)
+    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    original = leetcode.read
+    years = []
+
+    def read(path):
+        if "/calendar?" not in path:
+            return original(path)
+        year = int(path.split("=")[-1])
+        years.append(year)
+        dates = [today - timedelta(days=n) for n in (0, 364, 365)]
+        return {"submissionCalendar": {
+            str(int(day.timestamp())): 8 for day in dates if day.year == year
+        }}
+
+    monkeypatch.setattr(leetcode, "read", read)
+    assert client.post("/sync").status_code == 200
+    data = client.get("/practice").json()
+    assert sorted(years) == [today.year - 1, today.year]
+    assert data["leetcode_activity"] == {
+        today.date().isoformat(): 8,
+        (today.date() - timedelta(days=364)).isoformat(): 8,
+    }
+    assert data["solve_dates"] == {}
+    assert data["problems"] == []

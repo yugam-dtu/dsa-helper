@@ -33,7 +33,8 @@ const { chromium } = require("playwright-core"),
 			],
 		};
 		const data = {
-			solve_dates: {
+			leetcode_activity: { [now.slice(0,10)]: 9 },
+            solve_dates: {
 				"lc:two-sum": now.slice(0, 10),
 				"lc:valid-parentheses": now.slice(0, 10),
 			},
@@ -206,7 +207,13 @@ const { chromium } = require("playwright-core"),
 				await p.locator('.heat [data-level="2"][aria-label]').count(),
 				1,
 			);
-			if (width === 390) {
+			await p.locator(".sources button").nth(1).click();
+            assert.match(await p.locator(".heat h3").innerText(), /9 submissions/);
+            assert.equal(await p.locator('.heat [aria-label$="9 submissions"]').count(),1);
+            await p.locator(".sources button").nth(2).click();
+            assert.deepStrictEqual(await check(),[width]);
+            await p.locator(".sources button").first().click();
+            if (width === 390) {
 				await p.getByRole("button", { name: "Earlier weeks" }).click();
 				assert.equal(
 					await p.locator('.heat [data-level="2"][aria-label]').count(),

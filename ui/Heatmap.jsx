@@ -6,7 +6,11 @@ function columns() {
 	return innerWidth < 560 ? 14 : innerWidth < 960 ? 26 : 53;
 }
 
-export default function Heatmap({ dates }) {
+export default function Heatmap({ dates, activity, cfDates, pending, failed }) {
+    const [mode, choose] = useState("Logged solves");
+    const lc = mode === "LeetCode", cf = mode === "Codeforces";
+    const notice = lc && !activity ? "Use Sync now to load your public LeetCode calendar." :
+        cf && !cfDates ? "Link Codeforces in Account to load your history." : "";
 	const [weeks, setWeeks] = useState(columns),
 		[back, page] = useState(0),
 		[picked, inspect] = useState("");
@@ -26,7 +30,10 @@ export default function Heatmap({ dates }) {
 	const counts = new Map();
 	const lower = short(new Date(first)),
 		upper = short(now);
-	for (const d of dates)
+	if (lc) {
+        for (const [d, n] of Object.entries(activity || {}))
+            if (d >= lower && d <= upper && n > 0) counts.set(d, n);
+    } else for (const d of (cf ? cfDates || [] : dates))
 		if (d >= lower && d <= upper) counts.set(d, (counts.get(d) || 0) + 1);
 	const start =
 		today - (((now.getUTCDay() + 6) % 7) + 7 * (weeks - 1 + back)) * DAY;
@@ -36,7 +43,7 @@ export default function Heatmap({ dates }) {
 	);
 	const number = (d) => counts.get(d) || 0;
 	const description = (d) =>
-		d + " · " + number(d) + (number(d) === 1 ? " solve" : " solves");
+		d + " · " + number(d) + (lc ? " submission" : " solve") + (number(d) === 1 ? "" : "s");
 	const total = [...counts.values()].reduce((a, b) => a + b, 0);
 	function move(step) {
 		page(Math.max(0, Math.min(53 - weeks, back + step)));
@@ -44,9 +51,15 @@ export default function Heatmap({ dates }) {
 	}
 	return (
 		<section className="heat" aria-label="Solve calendar">
-			<div className="heatTop">
+			<div role="group" aria-label="Calendar source" className="sources">
+                {["Logged solves", "LeetCode", "Codeforces"].map(name => (
+                    <button key={name} aria-pressed={name === mode} onClick={() => {choose(name); inspect("");}}>{name}</button>
+                ))}
+            </div>
+            {notice ? <p role="status">{notice}</p> : <>
+            <div className="heatTop">
 				<h3>
-					{total} {total === 1 ? "problem" : "problems"} solved{" "}
+					{total} {lc ? (total === 1 ? "submission" : "submissions") : (total === 1 ? "problem solved" : "problems solved")}{" "}
 					<span>in the last year</span>
 				</h3>
 				{weeks < 53 && (
@@ -68,7 +81,9 @@ export default function Heatmap({ dates }) {
 					</div>
 				)}
 			</div>
-			<div className="matrix" style={{ "--cols": weeks }}>
+			{lc && <p>Public LeetCode activity includes retries and unsuccessful attempts.</p>}
+            {cf && <p>{pending ? "Loading public history…" : failed ? "History refresh failed. Showing cached solves only." : "Latest recorded acceptance per Codeforces problem · UTC"}</p>}
+            <div className="matrix" style={{ "--cols": weeks }}>
 				{cells.map((date, i) => {
 					const d = short(date),
 						n = number(d);
@@ -146,7 +161,8 @@ export default function Heatmap({ dates }) {
 					4+
 				</span>
 			</div>
-			<details>
+			</>}
+            {!lc && !cf && <details>
 				<summary>How are solves counted?</summary>
 				<p>
 					One latest dated solve per problem across your LeetCode log and linked
@@ -154,7 +170,7 @@ export default function Heatmap({ dates }) {
 					marks, lessons and failed submissions are excluded. LeetCode imports
 					only the latest 20 accepts per sync.
 				</p>
-			</details>
+			</details>}
 		</section>
 	);
 }

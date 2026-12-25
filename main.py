@@ -380,6 +380,8 @@ def dashboard(user: Me, db: DB):
         "ratings": (user.pilot or {}).get("ratings", {}),
         "sheet": (user.pilot or {}).get("sheet", []),
         "solve_dates": calendar_days(user, rows),
+        "leetcode_activity": (user.stats or {}).get("submissions"),
+        "cf_dates": (user.cf_snapshot or {}).get("solve_dates", {}),
         "completed": (user.cf_snapshot or {}).get("completed", []),
         "problems": rows,
         "insights": practice.insights(user.stats, rows, now),
