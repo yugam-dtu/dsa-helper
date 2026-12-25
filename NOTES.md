@@ -1061,3 +1061,16 @@ The [final audit](docs/codeforces-10000.md) confirms 2,000 people per rating gro
 **Presentation.** `docs/index.html` is a standalone GitHub Pages showcase. `docs/.nojekyll` enables plain static delivery. Railway serves the authenticated app and film. `README.md` embeds the animated preview and model frame with links to detailed results. The new `motion/tour.py` animates vector shapes, camera moves, button presses and text with skia-python and sends raw frames to imageio-ffmpeg for H.264 encoding. Run it from the root with those two packages installed. The film uses macOS fonts, lasts 26 seconds and has no audio. The GIF is a short preview for readers who cannot play embedded video. The stills and poster come from the film. `static/index.html` supplies the text walkthrough. A screen recording would be easier to maintain but gives less control over camera movement. The first browser check also matched the walkthrough text. Restricting it to the Today cards fixed the test.
 
 **Quiz.** Why should ten wrong submissions on the same problem count as one open problem? **Exercise.** Add a second unsolved problem to the topic-count test and predict the new totals.
+
+## Milestone 19 — Retro desktop design
+
+The homepage and GitHub Pages showcase take visual cues from [Meet Mac](https://mac-template.webflow.io/). Recall has its own drawing of a smiling computer holding a pencil. The large heading, gray menu, four quick links and outlined windows help a visitor find the preview and practice tools. The previous film remains available in color.
+
+- **static/index.html and docs/index.html** keep the working app and static project page separate. The app uses its existing sign-in, preview, demo and feedback controls. The showcase links to Railway because GitHub Pages only serves static files.
+- **retro.css** loads after the base styles. It sets the frame, repeating dot pattern, menu, windows, mobile layout and keyboard focus. At small widths the hero stacks and the shortcuts form a two-by-two grid. Both hosts have copies of the same theme assets. Keeping them local avoids a cross-site dependency.
+- **buddy.svg and mac.svg** are original vector drawings for the mascot and menu icon. The eyes blink with CSS unless the visitor prefers reduced motion. An SVG scales cleanly without downloading a video for the effect. **baloo.ttf** provides rounded lettering from the [Baloo 2 family](https://github.com/google/fonts/tree/main/ofl/baloo2). **OFL.txt** carries the license.
+- **ui/today.jsx** fixes the singular label for one remaining exercise. Rebuild **static/today.js** with npm run build in ui.
+
+The first browser check caught a missing watch button ID. Restoring it on the tour shortcut fixed the event handler. A screenshot also revealed white text on the redesigned white dashboard. We switched those headings and chart labels to black and repeated the desktop and phone checks.
+
+**Quiz.** Why does a missing HTML ID stop JavaScript from registering later buttons? **Exercise.** Change the mascot hover rotation in retro.css and check that reduced-motion mode still feels comfortable.

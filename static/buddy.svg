@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 430" fill="white" stroke="#090909" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<title>Recall, a little desktop computer holding a pencil</title>
+<style>@media(prefers-reduced-motion:no-preference){.eyes{transform-origin:270px 203px;animation:blink 5.4s infinite}@keyframes blink{0%,47%,51%,100%{transform:scaleY(1)}49%{transform:scaleY(.08)}}}</style>
+<path d="M34 400H526M381 287C598 243 526 419 491 348S570 334 488 378" fill="none"/>
+<path fill="black" d="M428 164q46 12 46 62t-46 57M176 252Q49 241 116 335l70 39"/>
+<path d="M194 315h235v61H194z" fill="black"/>
+<rect x="142" y="78" width="305" height="260" rx="44" fill="black"/>
+<path d="M395 86q40 5 40 45v155q0 40-40 43" fill="none" stroke="white" stroke-width="3"/>
+<rect x="138" y="78" width="264" height="260" rx="41"/>
+<rect x="157" y="98" width="225" height="188" rx="30" fill="#bcbcbc"/>
+<rect x="173" y="99" width="209" height="187" rx="29" fill="black"/>
+<g class="eyes" stroke="none"><ellipse cx="240" cy="176" rx="22" ry="34"/><ellipse cx="311" cy="176" rx="22" ry="34"/><g fill="black"><ellipse cx="234" cy="182" rx="13" ry="20"/><ellipse cx="305" cy="182" rx="13" ry="20"/></g></g>
+<path d="M226 226q46 37 99-1-42 71-99 1Z" stroke="white" stroke-width="6"/>
+<path d="M282 310h87" stroke-width="9"/><circle cx="174" cy="311" r="7" fill="black"/>
+<path d="M67 73 94 4l26 69v295q0 24-26 24t-27-24Z" fill="#ccc"/>
+<path d="M67 73 94 4l26 69-14-8-12 8-13-8Z"/><path d="M85 31 94 4l10 27Z" fill="black"/>
+<path d="M81 67v271h25V67l-12 6Z"/><path d="M67 336h53v15H67Z"/>
+<g transform="rotate(-5 90 260)"><rect x="40" y="232" width="75" height="34" rx="17"/><rect x="33" y="263" width="80" height="34" rx="17"/><rect x="44" y="294" width="65" height="32" rx="16"/><rect x="80" y="228" width="64" height="32" rx="16" transform="rotate(-37 112 244)"/><path d="M96 250l6-4M90 280h5m-7 30h4"/></g>
+<path d="M111 384l51-34h225l-36 34v16H111Z"/><path d="M351 384l36-34h47l-38 50h-45Z" fill="black"/><path d="M111 384h240m-194-21h186m-199 10h30m12 0h108m13 0h24"/>
+<path d="M421 399q-6-40 45-40 45 0 45 40Z"/><path d="M445 364h38l-14 12h-34Z" fill="#ccc"/>
+<path d="m168 15 5 19 19 5-19 6-5 18-6-18-18-6 18-5ZM477 65l6 23 23 6-23 6-6 23-6-23-23-6 23-6Z" fill="black" stroke-width="3"/>
+<circle cx="37" cy="112" r="7" fill="#ccc"/><circle cx="413" cy="35" r="8" fill="#ccc"/><path d="m235 30-17 14 17 14m53-28 17 14-17 14m-20-38-14 45" fill="none" stroke-width="7"/>
+</svg>

@@ -337,7 +337,10 @@ function Today({ me, data }) {
 			<details className="more">
 				<summary>
 					{name} ·{" "}
-					{rest.length ? rest.length + " more problems" : "How picks work"}
+					{rest.length
+						? rest.length +
+							(rest.length === 1 ? " more problem" : " more problems")
+						: "How picks work"}
 				</summary>
 				<p>{group.plan.notice}</p>
 				{rest.map((t) => (

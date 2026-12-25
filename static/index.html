@@ -3,38 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recall · Your LeetCode review planner</title>
+<title>Recall · LeetCode and Codeforces practice</title>
 <meta name="description" content="Turn public LeetCode activity into a daily review plan. Track hints, find less-practiced topics and space out your revisions.">
-<link rel="icon" href="/static/mark.svg">
+<link rel="icon" href="/static/mac.svg">
 <link rel="stylesheet" href="/static/style.css">
 <script defer src="/static/app.js"></script>
 <link rel="stylesheet" href="/static/today.css">
 <script defer src="/static/today.js"></script>
-</head>
+<link rel="stylesheet" href="/static/retro.css"></head>
 <body>
-<header><strong><img src="/static/mark.svg" width="36" height="36" alt="">Recall</strong>
-<nav id="nav"><a href="#method">How it works</a><a href="#questions">FAQ</a>
+<header><strong><img src="/static/mac.svg" width="36" height="36" alt="">Recall</strong>
+<nav id="nav"><a href="#previewRoot">Preview</a><a href="#film">Tour</a><a href="#method">How it works</a><a href="#questions">FAQ</a>
 <button id="login">Sign in</button></nav><button id="logout" hidden>Sign out</button></header>
 <main>
 <p id="notice" role="status"></p>
 <section id="welcome">
-<div id="hero"><div class="intro">
-<small>LEETCODE REVIEW PLANNER</small>
-<h1>Know what to<br>solve <em>again.</em></h1>
-<p>Turn your accepted problems into a daily practice plan. Revisit the ones that needed hints and find topics you’ve barely tried.</p>
-<div class="bar"><button id="begin" class="primary">Start practicing &nbsp; →</button><a id="watch" href="#film">▶ &nbsp; Watch demo · 0:26</a></div>
-<div id="previewRoot"></div>
-<p class="quiet">Testing Recall? Sign up and open Student pilot under Today to join the first 10 volunteers.</p>
-</div>
-<div class="sample">
-<div class="sheet">
-<div class="bar"><small>TRY A REVIEW</small><small>EXAMPLE</small></div>
+<div id="hero"><div class="intro"><h1>Hello.<br>I’m Recall.</h1>
+<p>I’ll help you pick your next <u>LeetCode</u> and <u>Codeforces</u> problems.</p>
+<button id="begin" class="primary">Start practicing</button></div><img class="mascot" src="/static/buddy.svg" width="550" height="430" alt="A smiling computer with a pencil and keyboard"></div>
+<div class="shortcuts"><h2>Quick links</h2><div class="links"><a href="#previewRoot">Preview</a><a href="#reviewDemo">Try a review</a><a id="watch" href="#film">Watch tour</a><a href="https://github.com/yugam-dtu/dsa-tracker">GitHub</a></div></div><div class="desktop"><div class="windows"><div class="window">
+<small>01 / LEETCODE</small><h2>Find a topic</h2><div id="previewRoot"></div>
+<p>Sign up to add Codeforces and get a daily plan for both platforms.</p></div>
+<div class="window" id="reviewDemo"><div class="bar"><small>TRY A REVIEW</small><small>EXAMPLE</small></div>
 <h2>Two Sum</h2><p>Array &nbsp;·&nbsp; Hash Table</p>
 <div class="trace" aria-label="Two plus seven equals nine"><b>2</b><b>7</b><b>11</b><b>15</b><span>→ 9</span></div>
 <p>How did you solve it?</p>
 <div class="choices"><button id="hintDemo">Used a hint</button><button id="soloDemo" class="primary">Solved alone</button></div>
 <output id="demoResult" aria-live="polite">Choose a result to see your next review.</output>
-</div></div></div>
+</div></div>
 <section id="film">
 <div><small>PRODUCT TOUR &nbsp; / &nbsp; 00:26</small>
 <h2>Two profiles.<br>One plan.</h2>
@@ -55,7 +51,7 @@
 <details><summary>How often does it sync?</summary><p>About every four hours while the service is awake. Click Sync now for an earlier check. Public data can be cached, and private activity may be missing.</p></details>
 <details><summary>What counts toward a streak?</summary><p>Any public LeetCode submission on a UTC calendar day counts. A review recorded only in Recall won’t change the LeetCode streak.</p></details>
 </section>
-<footer>Recall · DSA practice <a href="https://github.com/yugam-dtu/dsa-tracker">GitHub ↗</a><a href="/docs">API guide ↗</a></footer>
+</div><footer>Recall · DSA practice <a href="https://github.com/yugam-dtu/dsa-tracker">GitHub ↗</a><a href="/docs">API guide ↗</a></footer>
 </section>
 <dialog id="access" aria-labelledby="mode">
 <button id="closeAuth" aria-label="Close">×</button>
