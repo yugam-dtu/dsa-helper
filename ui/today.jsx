@@ -1,4 +1,5 @@
-import Sheets from "./Sheets";
+import Heatmap from "./Heatmap";
+import Sheets, { SheetLinks, useSheets } from "./Sheets";
 import { createPortal } from "react-dom";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -71,14 +72,13 @@ function Preview() {
 	);
 }
 
-function Progress({ data }) {
+function Progress({ dates: solves }) {
 	const today = new Date().toISOString().slice(0, 10);
 	const dates = Array.from({ length: 7 }, (_, i) =>
 		new Date(Date.parse(today) - (6 - i) * 86400000).toISOString().slice(0, 10),
 	);
 	const logged = new Map(dates.map((d) => [d, 0]));
-	for (const p of data.problems) {
-		const day = new Date(p.solved_at).toISOString().slice(0, 10);
+	for (const day of solves) {
 		if (logged.has(day)) logged.set(day, logged.get(day) + 1);
 	}
 	let total = 0;
@@ -372,9 +372,25 @@ function Today({ me, data }) {
 			</article>
 		);
 	}
-	const [view, open] = useState("Today"),
+	const catalog = useSheets(data, cf);
+	const solveDays = Object.values({
+		...data.solve_dates,
+		...cf.plan?.cf_dates,
+	});
+	const charts = (
+		<>
+			<Heatmap dates={solveDays} />
+			<Progress dates={solveDays} />
+		</>
+	);
+	const [view, open] = useState(
+			() =>
+				({ "#cp31": "CP-31", "#a2z": "Striver A2Z" })[location.hash] || "Today",
+		),
 		[provider, select] = useState("LeetCode");
 	useEffect(() => {
+		if (["#cp31", "#a2z"].includes(location.hash))
+			history.replaceState(null, "", location.pathname + location.search);
 		for (const [id, name] of [
 			["settings", "Account"],
 			["stats", "Progress"],
@@ -385,28 +401,51 @@ function Today({ me, data }) {
 	const group = provider === "LeetCode" ? lc : cf;
 	return (
 		<>
+			{createPortal(
+				<button
+					aria-pressed={view === "Account"}
+					onClick={() => open("Account")}
+				>
+					Account
+				</button>,
+				document.getElementById("accountNav"),
+			)}
 			<div className="switches sections">
-				{["Today", "Topics", "Reviews", "Progress", "Account"].map((t) => (
+				{["Today", "CP-31", "Striver A2Z", "Reviews", "Progress"].map((t) => (
 					<button key={t} aria-pressed={view === t} onClick={() => open(t)}>
 						{t}
 					</button>
 				))}
 			</div>
 			{view === "Progress" &&
-				createPortal(
-					<Progress data={data} />,
-					document.getElementById("history"),
-				)}
-			{view === "Topics" && <Sheets me={me} data={data} cf={cf} />}
+				createPortal(charts, document.getElementById("history"))}
+			{(view === "CP-31" || view === "Striver A2Z") && (
+				<Sheets
+					key={view}
+					me={me}
+					catalog={catalog}
+					cf={cf}
+					cp={view === "CP-31"}
+					open={open}
+				/>
+			)}
 			{view === "Today" && (
 				<div className="daily">
+					<SheetLinks
+						catalog={catalog}
+						open={open}
+						lc={lc}
+						cf={cf}
+						me={me}
+						select={select}
+					/>
 					<div className="dailyhead">
 						<div>
 							<small>YOUR DAILY PLAN</small>
 							<h2>Today</h2>
-							<p>Pick two problems from your next 10.</p>
+							<p>Pick a sheet or try a personal suggestion.</p>
 						</div>
-						<Progress data={data} />
+						{charts}
 					</div>
 					<div className="tasks">{reviewCard()}</div>
 					{error && <p role="status">{error}</p>}
@@ -442,7 +481,7 @@ function Today({ me, data }) {
 							<>
 								<p>{group.plan.notice}</p>
 								{!group.items.length && (
-									<p>No suggestions left. Explore Topics.</p>
+									<p>No suggestions left. Try CP-31 or Striver A2Z.</p>
 								)}
 								{group.items.map((t, i) => (
 									<div key={t.id} className="pickrow">

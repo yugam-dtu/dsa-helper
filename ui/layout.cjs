@@ -33,6 +33,10 @@ const { chromium } = require("playwright-core"),
 			],
 		};
 		const data = {
+			solve_dates: {
+				"lc:two-sum": now.slice(0, 10),
+				"lc:valid-parentheses": now.slice(0, 10),
+			},
 			problems: [
 				problem,
 				{ ...problem, slug: "valid-parentheses", title: "Valid Parentheses" },
@@ -198,8 +202,60 @@ const { chromium } = require("playwright-core"),
 				[width],
 				"Dashboard overflow at " + width,
 			);
-			for (const label of ["Topics", "Account", "Reviews", "Progress"]) {
-				await p.getByRole("button", { name: label, exact: true }).click();
+			assert.equal(
+				await p.locator('.heat [data-level="2"][aria-label]').count(),
+				1,
+			);
+			if (width === 390) {
+				await p.getByRole("button", { name: "Earlier weeks" }).click();
+				assert.equal(
+					await p.locator('.heat [data-level="2"][aria-label]').count(),
+					0,
+				);
+				await p.getByRole("button", { name: "Later weeks" }).click();
+				await p.locator('.heat [data-level="2"][aria-label]').click();
+				assert.match(await p.locator(".heatFoot").innerText(), /2 solves/);
+			}
+			await p.locator(".paths .cp button").first().click();
+			await p.locator(".library.cp").waitFor();
+			assert.equal(
+				await p.locator(".library progress").getAttribute("max"),
+				"372",
+			);
+			await p.locator(".sections button").first().click();
+			await p.locator(".paths .az button").first().click();
+			await p.locator(".library.az").waitFor();
+			assert.equal(
+				await p.locator(".library progress").getAttribute("max"),
+				"453",
+			);
+			await p.locator(".library input").fill("Two Sum");
+			assert.equal(
+				await p
+					.locator(".library .pickrow")
+					.filter({
+						has: p.getByRole("heading", { name: "Two Sum", exact: true }),
+					})
+					.locator(".judges a")
+					.count(),
+				2,
+			);
+			await p.getByRole("button", { name: "Lessons", exact: true }).click();
+			assert.equal(
+				await p.locator(".library progress").getAttribute("max"),
+				"41",
+			);
+			for (const label of [
+				"CP-31",
+				"Striver A2Z",
+				"Account",
+				"Reviews",
+				"Progress",
+			]) {
+				await p
+					.locator(label === "Account" ? "#accountNav" : ".sections")
+					.getByRole("button", { name: label, exact: true })
+					.click();
 				if (label === "Progress") {
 					await p.locator("#history svg").waitFor();
 					assert.equal(await p.locator("#history circle:visible").count(), 7);
@@ -210,10 +266,19 @@ const { chromium } = require("playwright-core"),
 				}
 				if (process.env.SHOTS && [390, 1366].includes(width))
 					await p.screenshot({ path: ".tools/" + label + width + ".png" });
-				if (label === "Topics") {
+				if (label === "CP-31") {
 					await p.locator(".library .pickrow a").first().waitFor();
-					await p.getByRole("button", { name: "CP-31", exact: true }).click();
+					await p.locator(".cp .filters select").first().selectOption("800");
+					assert.equal(
+						await p.locator(".library progress").getAttribute("max"),
+						"31",
+					);
 					await p.locator(".library input").fill("Halloumi");
+					await p.locator(".library .pickrow summary").click();
+					assert.equal(
+						await p.locator(".library .pickrow details .judges a").count(),
+						2,
+					);
 					assert.equal(await p.locator(".library .pickrow").count(), 1);
 				}
 				assert.deepStrictEqual(
@@ -266,6 +331,11 @@ const { chromium } = require("playwright-core"),
 			await p.click("#cancel");
 			await p.click("#logout");
 			await p.locator("#welcome").waitFor();
+			await p.locator(".sheetLinks .cp").click();
+			await p.fill("#auth [name=login]", creds.login);
+			await p.fill("#auth [name=password]", creds.password);
+			await p.click("#submitAuth");
+			await p.locator(".library.cp .pickrow").first().waitFor();
 		}
 		assert.deepStrictEqual(errors, []);
 	} finally {

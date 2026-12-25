@@ -2,7 +2,7 @@
 
 # ↻ Recall
 
-**Review one solve, pick two problems from your next ten, or practice by topic.**
+**Open a practice sheet, try a personal suggestion or review a past solve.**
 
 [Open Recall ↗](https://recall-production-ca6f730a.up.railway.app/) · [Watch the 26-second film](https://recall-production-ca6f730a.up.railway.app/#film) · [API playground](https://recall-production-ca6f730a.up.railway.app/docs)
 
@@ -16,6 +16,14 @@
 | You needed a hint yesterday. Try it from memory. | Stacks needed hints on 3 of 5 rated solves. | Two math problems still need an accepted solution. |
 
 *Illustrative plan.* [Preview your topics](https://recall-production-ca6f730a.up.railway.app/) with a public LeetCode username. Sign up, open **Account** and choose **Connect Codeforces** to see both lists. Open **Why this problem?** for the reasoning.
+
+## Find your next problem
+
+[CP-31 · 372 problems](https://recall-production-ca6f730a.up.railway.app/#cp31) · [Striver A2Z · 453 problems](https://recall-production-ca6f730a.up.railway.app/#a2z)
+
+Today shows the next unchecked problem on each sheet alongside LeetCode and Codeforces suggestions. Filter CP-31 by rating and topic. A2Z includes TUF links and 274 LeetCode matches. Related A2Z exercises on a CP-31 row are separate practice.
+
+The green calendar uses the latest known dated solve per problem over 365 UTC days. Tap a day for its count. Older LeetCode history may be incomplete because each sync sees only 20 recent accepts.
 
 ## How well does it predict a solve?
 

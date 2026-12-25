@@ -672,3 +672,40 @@ def test_one_accept_cannot_complete_multiple_sheet_variants():
 
     matches = [key for key in recommend.SHEETS.values() if key.startswith("lc:")]
     assert len(matches) == len(set(matches)) == 274
+
+
+def test_calendar_excludes_lessons_and_honors_undo(client):
+    import recommend
+
+    register(client)
+
+    def mark(item, done):
+        assert (
+            client.put("/practice/sheet", json={"item": item, "done": done}).status_code
+            == 200
+        )
+
+    mark(next(k for k in recommend.SHEETS if k.startswith("az:learning:")), True)
+    mark("az:practice:37", True)
+    mark("az:practice:37", True)
+    assert client.get("/practice").json()["solve_dates"] == {
+        "lc:two-sum": datetime.now(UTC).date().isoformat()
+    }
+    mark("az:practice:37", False)
+    assert not client.get("/practice").json()["solve_dates"]
+
+
+def test_cf_calendar_dates():
+    import codeforces
+
+    today = datetime.now(UTC)
+    dates = codeforces.solve_dates(
+        {},
+        [
+            (1, "A", today.timestamp(), "OK"),
+            (1, "A", ago.timestamp(), "OK"),
+            (1, "B", today.timestamp(), "WRONG_ANSWER"),
+            (2, "A", (today - timedelta(days=365)).timestamp(), "OK"),
+        ],
+    )
+    assert dates == {"cf:1:A": today.date().isoformat()}

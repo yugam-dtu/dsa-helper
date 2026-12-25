@@ -1124,3 +1124,17 @@ The first retro release still played the earlier green film. The new motion/tour
 **Film.** motion/tour.py uses Skia to draw six example scenes and imageio-ffmpeg to encode 26 seconds of silent 1080p video at 30 fps. The progress line and pointer are animated from time, so frame rate changes do not alter the duration. static/recall.mp4 and static/poster.jpg are for the app. docs/plan.jpg and docs/tour.gif are the project previews. The example data contains no student accounts. A real screen recording would require a separate sanitized demo account.
 
 **Interview practice.** Why use UTC? Everyone gets the same day boundaries. Why keep the text summary? It explains the line even if someone cannot see the graph. Why test overlap as well as width? Two elements can fit horizontally and still cover each other. Exercise — sketch the graph for 0, 1, 0, 2, 0, 0, 1 before checking the running sum.
+
+## Milestone 24 — Choosing a problem and reading the calendar
+
+**Finding a sheet.** Students had to guess that Topics contained CP-31. The app and project page (static/index.html and docs/index.html) link directly to #cp31 and #a2z. static/app.js opens sign-in when necessary. ui/today.jsx reads the requested sheet after login. Both studio.css files give each source a consistent colour and a written name. A mobile rule hid all navigation links except one. Scoping it to the header restored the sheet links.
+
+**Choosing today's work.** ui/Sheets.jsx shares sheet progress with Today. It checks saved marks and known solves before choosing an unfinished exercise in sheet order. Try the CP-31 rating filter to narrow the list. The other two cards use LeetCode topic rules and Codeforces predictions or rating matches. A revision is a separate decision about something you already solved. Only a model estimate is a predicted probability.
+
+**Two ways to practise.** static/sheets.json stores TUF paths and available LeetCode matches for Striver exercises. CP-31 opens the original Codeforces problem. Expand Related A2Z practice when offered to try a different exercise on the same topic. Matching by title alone could send a student to a different task and falsely mark both solved. Each problem keeps its own identity.
+
+**Reading the heatmap.** codeforces.py and recommend.py collect dated accepts. main.py combines known dates with saved feedback and new sheet checks. calendar_days keeps the latest known solve per problem, groups by UTC day and sends counts to ui/Heatmap.jsx. A repeat can move a square's count. Failed submissions do not make it darker. Older undated marks and missed LeetCode solves outside the last 20 cannot be reconstructed. A full attempt log would support repeat counts but needs historical data. Tap a square for its exact count. Phones show shorter windows so days stay readable.
+
+**Checking changes.** static/today.js is the built React bundle. motion/tour.py renders the updated example in static/recall.mp4 and docs/tour.gif. test_tracker.py checks date handling. All 52 tests passed. ui/layout.cjs ran with typical and long text at 12 browser widths from 320 to 1440 pixels, including signing back in via the CP-31 link.
+
+**Interview practice.** Why use a map keyed by problem ID? Multiple sources can report one solve. Why retain a date instead of a boolean? A check tells us completion but cannot tell us which day to colour. Exercise — predict the calendar counts if A was solved Monday and again Tuesday and B was solved Tuesday. Check your answer against calendar_days.

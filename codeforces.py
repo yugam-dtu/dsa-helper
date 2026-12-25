@@ -96,6 +96,21 @@ def fetch(db, handle):
         time.sleep(2)
 
 
+def solve_dates(previous, events):
+    """Keep the latest UTC acceptance per public problem for the trailing year."""
+    today = datetime.now(UTC).date()
+    start = (today - timedelta(days=364)).isoformat()
+    dates = {k: v for k, v in previous.items() if start <= v <= today.isoformat()}
+    for contest, index, stamp, verdict in events:
+        if verdict != "OK" or not contest or not stamp:
+            continue
+        day = datetime.fromtimestamp(stamp, UTC).date().isoformat()
+        key = f"cf:{contest}:{index}"
+        if start <= day <= today.isoformat() and day > dates.get(key, ""):
+            dates[key] = day
+    return dates
+
+
 def refresh(db, user, handle):
     now = datetime.now(UTC)
     if (
@@ -117,11 +132,29 @@ def refresh(db, user, handle):
         key = f"cf:{problem['contestId']}:{problem['index']}"
         if row["verdict"] == "OK" and key in CP_IDS:
             completed.add(key)
+    previous = (
+        (user.cf_snapshot or {}).get("solve_dates", {})
+        if user.codeforces == handle
+        else {}
+    )
+    dates = solve_dates(
+        previous,
+        (
+            (
+                r["problem"]["contestId"],
+                r["problem"]["index"],
+                r.get("creationTimeSeconds"),
+                r["verdict"],
+            )
+            for r in rows
+        ),
+    )
     user.codeforces = handle
     user.cf_snapshot = {
         "synced_at": datetime.now(UTC).isoformat(),
         "rows": rows,
         "completed": sorted(completed),
+        "solve_dates": dates,
     }
     user.cf_error = None
 
@@ -187,7 +220,7 @@ _catalog = None
 
 
 def history_and_catalog(db, handle):
-    """Transient full public history. Cache only the shortlist and matching accepted sheet IDs."""
+    """Transient full public history. Cache only the shortlist, dated solves and matching accepted sheet IDs."""
     from ml.collect import compact
 
     global _catalog

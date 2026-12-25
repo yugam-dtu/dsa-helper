@@ -849,7 +849,7 @@ dialog p,
 	header {
 		padding: 14px 0;
 	}
-	nav a:not(.go) {
+	header nav a:not(.go) {
 		display: none;
 	}
 	#hero,
@@ -999,4 +999,465 @@ dialog p,
 
 .card {
 	background: white;
+}
+
+/* The four sources keep the same color in navigation and in the practice list. */
+:root {
+	--ink: #172440;
+	--accent: #bd4329;
+	--rule: #dce3eb;
+	--soft: #516079;
+}
+header:has(#nav:not([hidden])) > .bar {
+	display: none;
+}
+header .bar {
+	gap: 6px;
+}
+header strong {
+	color: #203758;
+}
+#hero h1 {
+	color: #1a3153;
+}
+#hero .sketch {
+	background: #f1f6fc;
+	padding: 5%;
+	border-radius: 12px;
+}
+#hero .preview button,
+#login,
+.workspace .primary,
+.tasks button:first-child {
+	background: #214e94;
+	border-color: #214e94;
+}
+#hero .preview button:hover,
+#login:hover,
+.workspace .primary:hover,
+.tasks button:first-child:hover {
+	background: #173864;
+}
+#hero {
+	border-bottom: 0;
+	padding-bottom: 44px;
+}
+.sheetLinks {
+	display: flex;
+	justify-content: flex-start;
+	gap: 24px;
+	padding: 20px 0;
+	border-block: 1px solid var(--rule);
+}
+.sheetLinks a {
+	display: inline-block;
+	color: var(--tone);
+	font-weight: 600;
+}
+.cp {
+	--tone: #214d9e;
+	--wash: #eaf2ff;
+}
+.az {
+	--tone: #973921;
+	--wash: #fff0e5;
+}
+.leet {
+	--tone: #785311;
+	--wash: #fff6d9;
+}
+.forces {
+	--tone: #006251;
+	--wash: #e4f6ef;
+}
+.sections button:nth-child(2) {
+	color: #214d9e;
+}
+.sections button:nth-child(3) {
+	color: #973921;
+}
+.sections button[aria-pressed="true"] {
+	font-weight: 600;
+	border-color: currentColor;
+}
+.daily {
+	grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+	gap: 26px 5%;
+	grid-template-areas: "title title" "paths paths" "heat heat" "tasks trend" "note trend" "queue trend";
+	align-items: start;
+}
+.dailyhead > div {
+	grid-area: title;
+	display: flex;
+	align-items: baseline;
+	gap: 18px;
+}
+.dailyhead h2 {
+	margin: 0;
+	font-size: 32px;
+}
+.paths {
+	grid-area: paths;
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 14px;
+}
+.paths article {
+	background: var(--wash);
+	color: var(--tone);
+	border-radius: 10px;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	padding: 18px 20px;
+	border-top: 3px solid var(--tone);
+}
+.paths article > button:first-child,
+.linkAccount {
+	width: 100%;
+	padding: 0;
+	display: flex;
+	justify-content: space-between;
+	font-size: 17px;
+	letter-spacing: -0.02em;
+	font-weight: 600;
+	color: inherit;
+	background: none;
+	border: none;
+	min-height: 32px;
+	text-align: left;
+}
+.paths article > button:first-child span {
+	font-size: 22px;
+	transition: transform 0.2s;
+}
+.paths article > button:first-child:hover span {
+	transform: translateX(3px);
+}
+.paths a {
+	margin-top: 12px;
+	color: var(--ink);
+	font-size: 19px;
+	font-weight: 600;
+	line-height: 1.23;
+	letter-spacing: -0.025em;
+	text-decoration: none;
+}
+.paths a:hover,
+.paths article > button:first-child:hover,
+.sheetLinks a:hover {
+	text-decoration: underline;
+}
+.paths article p {
+	font-size: 14px;
+	margin: 6px 0 14px;
+	color: var(--tone);
+}
+.paths summary,
+.paths small {
+	font:
+		500 13px / 1.4 "Helvetica Neue",
+		Arial,
+		sans-serif;
+	letter-spacing: 0;
+	text-transform: none;
+	color: var(--tone);
+	padding: 0;
+}
+.paths details,
+.paths small {
+	margin-top: auto;
+	width: 100%;
+}
+.paths details p {
+	margin-bottom: 0;
+}
+.paths article > button + p {
+	margin: 12px 0;
+}
+.paths article button:not(:first-child) {
+	font-size: 13px;
+	padding: 8px 12px;
+}
+.tasks {
+	grid-area: tasks;
+}
+.daily .trend {
+	grid-area: trend;
+}
+.daily > [role="status"] {
+	grid-area: note;
+}
+.queue {
+	grid-area: queue;
+}
+.daily:not(:has(> [role="status"])) {
+	grid-template-areas: "title title" "paths paths" "heat heat" "tasks trend" "queue trend";
+}
+.heat {
+	grid-area: heat;
+	border-block: 1px solid var(--rule);
+	padding: 20px 0 10px;
+}
+.heatTop,
+.heatFoot,
+.legend,
+.sheetTitle,
+.judges {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.heat h3 {
+	margin: 0;
+	font-size: 20px;
+	letter-spacing: -0.03em;
+}
+.heat h3 span {
+	font-weight: 400;
+	color: var(--soft);
+}
+.heatTop button {
+	min-height: 34px;
+	padding: 2px 12px;
+	font-size: 22px;
+}
+.matrix {
+	display: grid;
+	grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+	grid-template-rows: 22px repeat(7, minmax(0, 1fr));
+	grid-auto-flow: column;
+	gap: 4px;
+	font-size: 12px;
+	color: var(--soft);
+	margin: 12px 0;
+}
+.matrix > span {
+	overflow-wrap: normal;
+	white-space: nowrap;
+}
+.heat [data-level] {
+	display: block;
+	border-radius: 3px;
+	min-height: 0;
+	aspect-ratio: 1;
+	border: 0;
+	padding: 0;
+	width: 100%;
+	background: #edf1ef;
+}
+.heat [data-level="1"] {
+	background: #afe9b9;
+}
+.heat [data-level="2"] {
+	background: #60cd85;
+}
+.heat [data-level="3"] {
+	background: #1f995f;
+}
+.heat [data-level="4"] {
+	background: #09623d;
+}
+.heat .matrix button:hover,
+.heat .matrix button:focus-visible {
+	outline: 2px solid #0e3f32;
+	outline-offset: 1px;
+}
+.heatFoot,
+.heat summary {
+	font-size: 13px;
+	color: var(--soft);
+}
+.heat summary {
+	width: fit-content;
+	padding: 8px 0;
+}
+.heat p {
+	font-size: 14px;
+	margin: 0 0 12px;
+	max-width: 80ch;
+}
+.legend {
+	gap: 4px;
+}
+.legend i[data-level] {
+	width: 13px;
+}
+#history .heat {
+	margin-bottom: 24px;
+}
+.library {
+	max-width: none;
+}
+.library .sheetTitle {
+	background: var(--wash);
+	padding: 18px 24px;
+	color: var(--tone);
+	border-radius: 10px;
+	margin-bottom: 18px;
+}
+.sheetTitle small,
+.sheetTitle h2 {
+	color: var(--tone);
+}
+.sheetTitle h2 {
+	margin-bottom: 0;
+}
+.library progress {
+	accent-color: var(--tone);
+}
+.library.cp .filters {
+	grid-template-columns: 0.75fr 1fr 1.1fr 0.75fr;
+}
+.pickrow h3 {
+	font-size: 20px;
+	margin: 7px 0 12px;
+}
+.judges {
+	justify-content: flex-start;
+	gap: 12px;
+}
+.judges a,
+.linkAccount {
+	font-size: 14px;
+	letter-spacing: 0;
+	color: var(--tone);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.linkAccount {
+	width: auto;
+	display: inline;
+	min-height: 0;
+}
+.library .pickrow summary {
+	font-size: 13px;
+	padding: 10px 0 0;
+	width: fit-content;
+}
+.library .pickrow details b {
+	display: block;
+	margin: 12px 0;
+}
+.library .pickrow strong {
+	color: #08663c;
+}
+#week .active {
+	background: #09623d;
+}
+#tracker .library button[aria-pressed="true"] {
+	background: var(--tone);
+	border-color: var(--tone);
+}
+@media (max-width: 960px) {
+	.paths {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (max-width: 760px) {
+	.sheetLinks {
+		justify-content: space-between;
+		gap: 8px;
+		font-size: 14px;
+	}
+	.sheetLinks strong {
+		width: 100%;
+	}
+	.daily,
+	.daily:not(:has(> [role="status"])) {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: "title" "paths" "heat" "tasks" "trend" "queue";
+		gap: 19px;
+	}
+	.daily:has(> [role="status"]) {
+		grid-template-areas: "title" "paths" "heat" "tasks" "trend" "note" "queue";
+	}
+	.dailyhead > div {
+		display: block;
+	}
+	.dailyhead h2 {
+		margin-bottom: 6px;
+	}
+	.dailyhead > div p {
+		font-size: 14px;
+	}
+	.paths {
+		gap: 9px;
+	}
+	.paths article {
+		padding: 10px 12px 14px;
+	}
+	.paths article > button:first-child {
+		font-size: 15px;
+		min-height: 36px;
+		gap: 2px;
+	}
+	.paths article > button:first-child span {
+		font-size: 16px;
+	}
+	.paths a {
+		font-size: 16px;
+		margin-top: 6px;
+	}
+	.paths article p,
+	.paths small,
+	.paths summary {
+		font-size: 12px;
+	}
+	.heat h3 {
+		font-size: 17px;
+	}
+	.heat h3 span {
+		display: block;
+		font-size: 14px;
+		margin-top: 4px;
+	}
+	.heatFoot {
+		font-size: 12px;
+	}
+	.legend i[data-level] {
+		width: 10px;
+	}
+	.library.cp .filters,
+	.library .filters {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: 8px;
+	}
+	.library .sheetTitle {
+		padding: 16px;
+	}
+	.library .filters input,
+	.library .filters select {
+		padding-inline: 8px;
+	}
+	.library .pickrow {
+		align-items: start;
+	}
+	.paths summary:after {
+		margin: 0;
+	}
+}
+@media (max-width: 380px) {
+	.sections button {
+		font-size: 12px;
+	}
+	header .bar button {
+		font-size: 13px;
+		padding-inline: 9px;
+	}
+	.paths article {
+		padding-inline: 9px;
+	}
+	.paths article > button:first-child {
+		font-size: 14px;
+	}
+	.matrix {
+		gap: 3px;
+	}
+}
+
+.matrix > span {
+	width: max-content;
 }

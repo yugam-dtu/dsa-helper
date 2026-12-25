@@ -146,8 +146,8 @@ def frame(t):
         ("Sync your latest 20 LeetCode accepts.", "Link Codeforces from Account."),
         ("Solved alone? Your first review", "moves ahead three days."),
         ("Switch platforms in Next 10.", "Open a pick to see why it fits."),
-        ("Work through Striver A2Z or CP-31.", "Track each solve in Topics."),
-        ("Your weekly graph fills in", "as you log new solves."),
+        ("Work through Striver A2Z or CP-31.", "Open either sheet from Today."),
+        ("Darker green means more", "problems solved that day."),
     ]
     scale(960, 540, 1 + 0.026 * E(u / 4))
     for j, word in enumerate(headlines[i]):
@@ -163,8 +163,26 @@ def frame(t):
         )
     for j, word in enumerate(notes[i]):
         txt(word, 151, 703 + j * 50, 39, muted, "s", a=E((u - 0.26) / 0.56))
-    if i in (0, 5):
+    if i == 0:
         chart(u)
+    elif i == 5:
+        colors = ["#edf1ef", "#afe9b9", "#60cd85", "#1f995f", "#09623d"]
+        txt("Solve calendar", 1000, 353, 46)
+        txt("Example", 1740, 353, 28, muted, "s", "r")
+        for week in range(18):
+            for day in range(7):
+                level = (
+                    ((week * 19 + day * 11 + day * week * 3) % 13) % 5
+                    if (day + week * 3) % 5
+                    else 0
+                )
+                k = E((u - 0.08 * week - 0.045 * day) / 0.45)
+                box(1000 + week * 42, 410 + day * 42, 35, 35, 6, colors[0])
+                box(1000 + week * 42, 410 + day * 42, 35, 35, 6, colors[level], k)
+        txt("0", 1490, 778, 30, muted, "s")
+        for j, color in enumerate(colors):
+            box(1525 + 35 * j, 752, 29, 29, 4, color)
+        txt("4+", 1710, 778, 30, muted, "s")
     else:
         click = 2.25
         z = E((u - click) / 0.35)

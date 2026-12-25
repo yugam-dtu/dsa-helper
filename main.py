@@ -345,6 +345,22 @@ def review(slug: str, data: Review, user: Me, db: DB):
     return p
 
 
+def calendar_days(user, rows):
+    """Combine known dates. A manual mark only fills a missing source date."""
+    pilot = user.pilot or {}
+    dates = {
+        "lc:" + r.slug: r.solved_at.astimezone(UTC).date().isoformat() for r in rows
+    }
+    dates.update((user.cf_snapshot or {}).get("solve_dates", {}))
+    for key, rating in pilot.get("ratings", {}).items():
+        if rating.get("result") in ("solved", "needed_hint") and rating.get("date"):
+            dates.setdefault(key, rating["date"])
+    for key, date in pilot.get("sheet_dates", {}).items():
+        if key in recommend.SHEETS and not key.startswith("az:learning:"):
+            dates.setdefault(recommend.SHEETS[key], date)
+    return dates
+
+
 @app.get("/practice")
 def dashboard(user: Me, db: DB):
     rows = db.scalars(
@@ -363,6 +379,7 @@ def dashboard(user: Me, db: DB):
     return {
         "ratings": (user.pilot or {}).get("ratings", {}),
         "sheet": (user.pilot or {}).get("sheet", []),
+        "solve_dates": calendar_days(user, rows),
         "completed": (user.cf_snapshot or {}).get("completed", []),
         "problems": rows,
         "insights": practice.insights(user.stats, rows, now),
@@ -417,6 +434,7 @@ def recommendations(
             )
         result = recommend.plan(user, choices, source, limit)
         if cf:
+            result["cf_dates"] = (user.cf_snapshot or {}).get("solve_dates", {})
             result["completed"] = (user.cf_snapshot or {}).get("completed", [])
         return result
     except codeforces.CodeforcesError as exc:
@@ -451,11 +469,15 @@ def mark_sheet(data: SheetMark, user: Me, db: DB):
     user = locked_user(db, user)
     pilot = user.pilot or {}
     marks = set(pilot.get("sheet", []))
+    dates = dict(pilot.get("sheet_dates", {}))
     if data.done:
+        if data.item not in marks and not data.item.startswith("az:learning:"):
+            dates[data.item] = datetime.now(UTC).date().isoformat()
         marks.add(data.item)
     else:
         marks.discard(data.item)
-    user.pilot = {**pilot, "sheet": sorted(marks)}
+        dates.pop(data.item, None)
+    user.pilot = {**pilot, "sheet": sorted(marks), "sheet_dates": dates}
     db.commit()
     return {"sheet": sorted(marks)}
 

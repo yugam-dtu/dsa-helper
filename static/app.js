@@ -394,3 +394,13 @@ on("cfForm", "submit", () =>
 	saveCodeforces(el("cfForm").elements.handle.value.trim()),
 );
 on("cfClear", "click", () => saveCodeforces(null));
+
+function openSheetLogin() {
+	if (!token && ["#cp31", "#a2z"].includes(location.hash)) openAccount(false);
+}
+window.addEventListener("hashchange", openSheetLogin);
+openSheetLogin();
+el("access").addEventListener("close", () => {
+	if (!token && ["#cp31", "#a2z"].includes(location.hash))
+		history.replaceState(null, "", location.pathname + location.search);
+});

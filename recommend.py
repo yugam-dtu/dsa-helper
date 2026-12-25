@@ -139,7 +139,7 @@ def cf_choices(db, user):
     snap = user.cf_snapshot or {}
     now = datetime.now(UTC)
     if (
-        snap.get("pick_version") == 3
+        snap.get("pick_version") == 4
         and snap.get("picks") is not None
         and (now - datetime.fromisoformat(snap["picked_at"])).total_seconds() < 3600
     ):
@@ -188,7 +188,10 @@ def cf_choices(db, user):
     ][:40]
     user.cf_snapshot = {
         **snap,
-        "pick_version": 3,
+        "pick_version": 4,
+        "solve_dates": codeforces.solve_dates(
+            snap.get("solve_dates", {}), ((r[2], r[3], r[1], r[4]) for r in rows)
+        ),
         "completed": sorted(
             set(snap.get("completed", []))
             | (CP_IDS & {f"cf:{r[2]}:{r[3]}" for r in rows if r[4] == "OK"})
