@@ -665,3 +665,10 @@ def test_cp_sheet_history(monkeypatch):
     assert user.cf_snapshot["completed"] == ["cf:1862:B"]
     codeforces.refresh(None, user, "other")
     assert not user.cf_snapshot["completed"]
+
+
+def test_one_accept_cannot_complete_multiple_sheet_variants():
+    import recommend
+
+    matches = [key for key in recommend.SHEETS.values() if key.startswith("lc:")]
+    assert len(matches) == len(set(matches)) == 274
