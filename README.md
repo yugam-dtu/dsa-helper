@@ -89,8 +89,8 @@ flowchart LR
 With Docker Compose, OpenSSL and a POSIX shell installed, run the following commands.
 
 ```sh
-git clone https://github.com/yugam-dtu/dsa-tracker.git
-cd dsa-tracker
+git clone https://github.com/yugam-dtu/dsa-helper.git
+cd dsa-helper
 ./setup.sh
 docker compose ps -a
 docker compose exec api python -m pytest -q -p no:cacheprovider

@@ -69,7 +69,10 @@ stay on the Mac. Never commit a .env file or paste secrets into the README.
 2. Use the Docker image `alfaarghya/alfa-leetcode-api:2.0.4` or build the [alfa service](https://github.com/alfaarghya/alfa-leetcode-api)
    from its own Dockerfile as `alfa`, using the revision pinned in
    compose.yaml where possible. Set PORT to 3000 and keep it private.
-3. Connect the tracker repo as the web service. Use these service variables.
+3. In the existing Recall web service, connect `yugam-dtu/dsa-helper` on
+   branch `main` and enable automatic deployments. Give the Railway GitHub
+   App access to this repository. Leave the commit unpinned. Keep the
+   PostgreSQL and alfa sources unchanged. Use these service variables.
    Set JWT_SECRET to a fresh random value of at least 32 characters using a
    secret generator. Keep it stable between deploys.
 
@@ -84,6 +87,15 @@ stay on the Mac. Never commit a .env file or paste secrets into the README.
    private database connectivity and ability to fetch public data from alfa.
    Only the web service needs a public HTTPS domain. Test an invalid handle,
    signup, login and two consecutive syncs before sharing the URL.
+
+Verify the source change by pushing to main and matching the deployment
+commit to `git rev-parse HEAD`. Check the Docker build, migration output,
+`/health` and a real sign-in. Remove any legacy archive download command
+from the web service once the repository build is configured. A restart
+should run Uvicorn from the built image. If a release fails, inspect the
+build and runtime logs and verify the previous healthy deployment before
+retrying. Avoid rolling back a database migration without checking that
+the earlier application can read the new schema.
 
 On a sleeping service, sync resumes when it wakes. Free credits can run
 out. See [Railway's plan limits](https://docs.railway.com/pricing/free-plan).

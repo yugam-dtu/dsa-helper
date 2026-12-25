@@ -1148,3 +1148,17 @@ The first retro release still played the earlier green film. The new motion/tour
 **Where to look.** main.py returns the signed-in user's counts and cached Codeforces dates. ui/today.jsx passes them to ui/Heatmap.jsx, which switches between logged solves, LeetCode submissions and Codeforces solves. The existing recommendation request fills in eligible public Codeforces history. A problem solved twice contributes only its latest acceptance. A separate submission history table would help track retries but would need additional data. The buttons use static/studio.css. static/index.html loads the rebuilt static/today.js.
 
 **Testing and interview practice.** test_tracker.py checks the 365-day cutoff and that attempts never create reviews. ui/layout.cjs switches sources across phone and desktop sizes. Why distinguish missing from empty data? A missing calendar needs a sync. An empty calendar can be a successful sync with zero activity. Exercise — change the test to 12 submissions and predict which counts should stay zero.
+
+## Incident — Railway 404 after a GitHub rename
+
+Railway still mapped the domain to port 8000, but no web process was running. The restart logs showed Archive mismatch before FastAPI started. GitHub returned the same repository ID for dsa-tracker and dsa-helper. Renaming the top-level folder changed the compressed bytes even though all 94 tracked paths and file contents matched commit 6ce21f4.
+
+We kept the original download URL and commit, verified the new archive against Git, updated its pinned SHA-256 in Railway and stopped assuming a fixed extracted directory name. The process still checks the archive before running it. A future rename or archive repack could require a fresh checksum. Building a Docker image once and restarting that image would remove the dependency on GitHub downloads at boot.
+
+Interview question — Why did restarting alone fail? Each restart repeated the same failed integrity check. Check the deployment logs and the public health route separately.
+
+## Testing GitHub deployments
+
+A GitHub push updates the branch. Railway separately needs a linked GitHub contributor account and permission for its GitHub App to read this repo. Local Git permissions alone cannot grant that access.
+
+Use a harmless link change to test delivery. Compare the new main commit with the Railway deployment's commit, then check that the public page serves the changed link. The /health route can still return OK from the previous release. A manual deploy would test the build but would leave the automatic trigger untested.
