@@ -1082,3 +1082,15 @@ The old stylesheet used ID selectors to set horizontal padding to zero. These se
 The first retro release still played the earlier green film. The new motion/tour.py loads the same Baloo font, mac.svg and buddy.svg as the website. It draws monochrome windows, zooms into each example and shows the review changing to three days. Skia renders the vector art and imageio-ffmpeg encodes 1,560 frames at 60 fps. The film is a silent illustration with example accounts. We regenerated the poster, GIF and GitHub stills from the new film. The HTML uses versioned asset links so browsers can pick up the replacement.
 
 **Quiz.** Why can an older CSS rule win even when a newer stylesheet loads last? **Exercise.** Inspect the FAQ padding in browser developer tools at 375 and 1024 pixels.
+
+## Milestone 21 — Signed-in retro layout
+
+**What broke.** Short sample names looked fine. A 50-character handle and 60-character topic pushed the expanded dashboard past a phone screen. The week wrapped into multiple rows. Some counts still used green, orange or brown and the action buttons wrapped unevenly.
+
+**How the fix works.** The app loads `static/tracker.css` last in `static/index.html`. It sets consistent window spacing, long-word wrapping, aligned form controls, monochrome borders and larger tap targets. Dialogs scroll on short screens. A seven-column grid keeps the week together. In `static/app.js`, a date and submission label accompany each day. CSS puts the check mark above its label. Hiding horizontal overflow would have concealed some text and controls.
+
+**How to check it.** Install Chrome and run `npm ci --prefix ui` from the repository root. Run `node ui/layout.cjs` and `node ui/layout.cjs stress`. The UI package and lock file include Playwright Core as a development tool. It drives Chrome against local files and invented account data so no real progress changes. The test expands the account, Today, Codeforces, pilot, deletion and topic panels, checks the current window insets and colors, opens the problem editor and tests the due filter. Twelve widths from 320 to 1440 pixels exercise the layout. Real phone keyboards and other browser engines still require separate checks.
+
+**Interview question.** Why try a maximum-length name? An unbroken word can force a column beyond the viewport even if its container uses a percentage width.
+
+**Exercise.** Add a 412-pixel viewport to the width list and rerun the stress check.

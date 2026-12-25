@@ -1,0 +1,370 @@
+/* Signed-in desktop and both native dialogs. */
+#tracker {
+	--gap: 24px;
+	display: grid;
+	gap: var(--gap);
+	grid-template-columns: minmax(0, 1fr);
+	padding: 26px 0 54px;
+	overflow-wrap: anywhere;
+}
+#tracker[hidden] {
+	display: none;
+}
+#tracker > :is(.bar, details, #status, .skills, .plan, .layout),
+#tracker .daily {
+	margin: 0;
+}
+#tracker > :is(.bar, details, #status) {
+	box-shadow: 6px 6px black;
+}
+#tracker > .bar {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	align-items: center;
+}
+#tracker > .bar h1 {
+	margin: 0;
+}
+#tracker #status {
+	background: #e5e5e5;
+	font-size: 16px;
+}
+#tracker #status:empty,
+.daily [role="status"]:empty,
+#cfFeedback:empty,
+dialog [role="alert"]:empty {
+	display: none;
+}
+#tracker #cfPanel {
+	padding: 28px;
+}
+#tracker :is(.layout, .overview) {
+	gap: var(--gap);
+}
+#tracker
+	:is(
+		.overview,
+		.layout,
+		.card,
+		.daily,
+		.tasks article,
+		form,
+		label,
+		.trend,
+		.dailyhead > div
+	) {
+	min-width: 0;
+}
+#tracker :is(summary, button),
+dialog button {
+	font-size: 17px;
+	line-height: 1.25;
+	min-height: 44px;
+}
+#tracker summary {
+	align-content: center;
+	padding-block: 8px;
+}
+#tracker summary:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+#tracker .daily > details {
+	padding: 4px 0;
+	border-top: 2px solid black;
+}
+#tracker .daily > p {
+	color: black;
+}
+#tracker .tasks {
+	margin-bottom: 20px;
+}
+#tracker .tasks details {
+	padding: 0 0 10px;
+}
+#tracker .tasks .actions {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#tracker .tasks button {
+	font-size: 16px;
+	padding: 8px 4px;
+}
+#tracker .tasks h3 a {
+	font-size: inherit;
+}
+#tracker .daily textarea {
+	border: 2px solid black;
+	border-radius: 0;
+	background: white;
+}
+#tracker .daily .more section {
+	padding: 16px 0 4px;
+}
+#tracker .daily .more section p {
+	margin-top: 5px;
+}
+#tracker .daily .more section a {
+	font-size: 20px;
+}
+#tracker .daily .bars {
+	font-size: 13px;
+	gap: 6px;
+}
+#tracker .daily .bars > div {
+	flex: 1 1 0;
+	min-width: 0;
+}
+#tracker .daily .trend {
+	max-width: 100%;
+}
+#tracker .daily .trend small {
+	font-size: 12px;
+}
+#tracker #profile,
+#tracker #cfForm {
+	align-items: end;
+	justify-content: flex-start;
+	margin: 12px 0;
+}
+#tracker :is(#profile, #cfForm) label {
+	margin: 0;
+	flex: 1 1 240px;
+	max-width: 400px;
+}
+#tracker :is(#profile, #cfForm) button {
+	min-height: 50px;
+}
+#tracker :is(#cfFeedback, #weak b, #counts span, .why, #cfInfo, #plan p),
+dialog :is(#error, #authError),
+#notice {
+	color: black;
+}
+#tracker #weak div {
+	border-top: 1px solid;
+	padding-top: 12px;
+}
+#tracker #weak b {
+	align-self: start;
+	background: #ddd;
+	border: 2px solid black;
+	padding: 2px 7px;
+}
+#tracker #list article,
+#tracker #groups details > div {
+	border-color: #111;
+}
+#tracker #groups details > div b {
+	flex-shrink: 0;
+}
+#tracker #groups summary div {
+	font-size: 15px;
+	font-weight: 600;
+}
+#tracker #plan {
+	display: flex;
+	flex-wrap: wrap;
+}
+#tracker #plan > div {
+	flex: 1 1 290px;
+	min-width: 0;
+}
+#tracker #plan > div:last-child:nth-child(4) {
+	flex-basis: 100%;
+}
+#tracker #list article:last-child {
+	padding-bottom: 0;
+}
+#tracker #list article a {
+	font-size: 21px;
+}
+#tracker #list .why {
+	font-size: 15px;
+}
+#tracker #list button {
+	padding-inline: 13px;
+}
+#tracker #week,
+#tracker #counts {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 4px;
+	text-align: center;
+}
+#tracker #counts {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#tracker #counts span {
+	padding: 8px 2px;
+	font-size: 16px;
+}
+#tracker #week span {
+	display: grid;
+	justify-items: center;
+	align-items: center;
+	font-size: 14px;
+	padding: 4px 0;
+}
+#tracker #week span::before {
+	content: "–";
+	font: 700 16px / 1.2 system-ui;
+}
+#tracker #week .active::before {
+	content: "✓";
+}
+dialog {
+	padding: 24px;
+	width: min(440px, 91vw);
+	max-height: 90dvh;
+	overscroll-behavior: contain;
+	overflow: auto;
+}
+dialog::backdrop {
+	background: rgb(0 0 0 / 55%);
+}
+dialog::before {
+	content: "";
+	display: block;
+	height: 18px;
+	margin: -16px -16px 18px;
+	background: repeating-linear-gradient(#000 0 2px, #fff 2px 4px);
+}
+dialog h2 {
+	margin: 0 0 18px;
+	min-height: 44px;
+	align-content: center;
+	font-size: 29px;
+}
+dialog input,
+dialog select {
+	min-width: 0;
+	max-width: 100%;
+	height: 48px;
+}
+dialog input[readonly] {
+	background: #eee;
+}
+#closeAuth {
+	min-width: 44px;
+}
+#auth #toggle {
+	border: 2px solid black;
+	background: white;
+	color: black;
+}
+#auth #toggle:hover {
+	background: black;
+	color: white;
+}
+#tracker button:disabled {
+	opacity: 1;
+	background: repeating-linear-gradient(45deg, #eee 0 3px, #fff 3px 6px);
+	color: #444;
+	cursor: wait;
+}
+#tracker .daily button:hover:not(:disabled) {
+	background: black;
+	color: white;
+}
+#tracker .tasks .actions button:hover:not(:disabled) {
+	background: #000;
+	color: white;
+}
+dialog .bar {
+	justify-content: space-between;
+}
+#tracker :is(input, textarea, select),
+dialog :is(input, textarea, select) {
+	font-size: 17px;
+}
+@media (max-width: 1050px) {
+	#tracker .layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#tracker .tasks {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#tracker .daily .tasks article {
+		padding: 18px;
+	}
+}
+@media (max-width: 800px) {
+	#tracker .daily .trend {
+		width: 100%;
+	}
+	#tracker .dailyhead {
+		gap: 12px;
+	}
+	#tracker #plan > div {
+		flex-basis: 100%;
+	}
+}
+@media (max-width: 690px) {
+	#tracker {
+		--gap: 20px;
+		padding: 18px 0 40px;
+	}
+	#tracker #cfPanel {
+		padding: 20px;
+	}
+	#tracker > .bar {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+	#tracker > .bar h1 {
+		grid-column: 1 / -1;
+		font-size: 29px;
+	}
+	#tracker > .bar button {
+		font-size: 16px;
+		padding: 9px 3px;
+	}
+	#tracker .daily .tasks article {
+		padding: 13px;
+	}
+	#tracker :is(#profile, #cfForm) label {
+		flex-basis: 100%;
+		max-width: none;
+	}
+	#tracker :is(#profile, #cfForm) button {
+		flex: 1;
+		padding: 8px 5px;
+	}
+	#tracker #week span {
+		font-size: 12px;
+	}
+	#tracker #counts span {
+		font-size: 14px;
+	}
+	#tracker #list .bar {
+		display: grid;
+		grid-template-columns: auto 1fr 1.25fr;
+		gap: 5px;
+	}
+	#tracker #list .bar button {
+		font-size: 15px;
+		padding: 6px 4px;
+		margin: 0;
+	}
+	#tracker .layout .card > .bar h2 {
+		font-size: 20px;
+	}
+	#tracker #filter {
+		font-size: 15px;
+		padding: 7px 9px;
+	}
+	#tracker .daily .bars {
+		font-size: 11px;
+		gap: 3px;
+	}
+	dialog {
+		padding: 18px;
+	}
+	dialog:before {
+		margin: -11px -11px 14px;
+	}
+	dialog .bar button {
+		font-size: 16px;
+		padding: 8px;
+	}
+}

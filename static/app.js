@@ -275,9 +275,10 @@ function renderInsights(info) {
 				undefined,
 				{ weekday: "short", timeZone: "UTC" },
 			);
-			const cell = node("span", (day.active ? "✓ " : "") + name, el("week"));
+			const cell = node("span", name, el("week"));
 			cell.title =
 				day.date + (day.active ? " · Submitted" : " · No submission");
+			cell.setAttribute("aria-label", cell.title);
 			if (day.active) cell.className = "active";
 		}
 		el("today").textContent =

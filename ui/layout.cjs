@@ -1,0 +1,220 @@
+const { chromium } = require("playwright-core"),
+	assert = require("assert");
+(async () => {
+	const stress = process.argv.includes("stress");
+	const browser = await chromium.launch({ channel: "chrome" });
+	try {
+		const p = await browser.newPage({
+			viewport: { width: 1366, height: 768 },
+			deviceScaleFactor: 0.5,
+		});
+		p.setDefaultTimeout(12000);
+		await p.emulateMedia({ reducedMotion: "reduce" });
+		const errors = [];
+		p.on("pageerror", (e) => errors.push(e.message));
+		const now = new Date().toISOString(),
+			name = stress ? "a".repeat(50) : "Student";
+		const topic = stress ? "a".repeat(60) : "Dynamic Programming";
+		const problem = {
+			slug: "two-sum",
+			title: stress ? "Super".repeat(50) : "Two Sum",
+			needed_hint: true,
+			stage: 0,
+			due: now,
+			solved_at: now,
+			topic,
+		};
+		const g = {
+			covered: 3,
+			total: 5,
+			topics: [
+				{ tagName: topic, problemsSolved: 4 },
+				{ tagName: "Binary Search", problemsSolved: 1 },
+			],
+		};
+		const data = {
+			problems: [
+				problem,
+				{ ...problem, slug: "valid-parentheses", title: "Valid Parentheses" },
+			],
+			insights: {
+				updated: now,
+				solved: {
+					solvedProblem: 1350,
+					easySolved: 350,
+					mediumSolved: 900,
+					hardSolved: 100,
+				},
+				groups: { fundamental: g, intermediate: g, advanced: g },
+				activity: {
+					current: 35,
+					today: true,
+					week: Array.from({ length: 7 }, (_, i) => ({
+						date: "2026-12-2" + i,
+						active: i !== 3,
+					})),
+				},
+				plan: Array.from({ length: 4 }, () => ({
+					title: "Practice " + topic,
+					reason: "You needed help with three problems this week.",
+				})),
+			},
+			due_now: ["two-sum"],
+			weak_topics: [{ topic, hints: 2, rated: 5 }],
+			ratings: {},
+			intervals: [1, 3, 7],
+		};
+		await p.route("**/*", (route) => {
+			const path = new URL(route.request().url()).pathname;
+			if (path === "/" || path.startsWith("/static/"))
+				return route.fulfill({
+					path: path === "/" ? "static/index.html" : path.slice(1),
+				});
+			const cf = route.request().url().endsWith("codeforces");
+			const r = {
+				"/login": { access_token: "demo" },
+				"/me": {
+					login: name,
+					leetcode: name,
+					pilot: true,
+					codeforces: {
+						handle: name,
+						submissions: 100,
+						solved: 25,
+						synced_at: now,
+					},
+					status: "Up to date.",
+					next_sync: now,
+				},
+				"/practice": data,
+				"/recommendations": {
+					problems: [
+						{
+							id: cf ? "cf:4:A" : "lc:test",
+							topic,
+							title: cf ? "Watermelon" : "Longest Increasing Subsequence",
+							reason: "A practice problem",
+							url: "#",
+						},
+						{
+							id: "test",
+							topic,
+							title: "A practice problem",
+							reason: "Try this next.",
+							url: "#",
+						},
+					],
+					alternatives: [],
+					notice: "Example",
+				},
+			};
+			return route.fulfill({ json: r[path] || {} });
+		});
+		const creds = { login: "demo", password: "demoonlytesting" };
+
+		await p.goto("http://localhost/");
+		await p.locator("#login").click();
+		await p.fill("#auth [name=login]", creds.login);
+		await p.fill("#auth [name=password]", creds.password);
+		await p.setViewportSize({ width: 320, height: 640 });
+		await p.click("#toggle");
+		await p.click("#toggle");
+		assert(
+			await p
+				.locator("#access")
+				.evaluate((el) => el.scrollWidth <= el.clientWidth),
+		);
+		await p.click("#submitAuth");
+		await p.locator(".tasks a").first().waitFor();
+		await p.evaluate(() => document.fonts.ready);
+		await p.evaluate(() =>
+			document
+				.querySelectorAll("#tracker details")
+				.forEach((d) => (d.open = true)),
+		);
+		for (const width of [
+			1440, 1366, 1280, 1024, 900, 820, 768, 430, 390, 375, 360, 320,
+		]) {
+			await p.setViewportSize({ width, height: width > 900 ? 768 : 844 });
+			const check = () =>
+				p.evaluate(() => [
+					document.documentElement.scrollWidth,
+					...[
+						...document.querySelectorAll(
+							"#tracker *,dialog[open],dialog[open] *",
+						),
+					]
+						.filter(
+							(e) =>
+								e.clientWidth &&
+								e.scrollWidth > e.clientWidth + 2 &&
+								!e.matches("input,textarea,select"),
+						)
+						.map((e) => [
+							e.id || e.className || e.tagName,
+							e.scrollWidth - e.clientWidth,
+						])
+						.slice(0, 10),
+				]);
+			assert.deepStrictEqual(
+				await check(),
+				[width],
+				"Dashboard overflow at " + width,
+			);
+			const issues = await p.evaluate(() => {
+				const all = [...document.querySelectorAll("#tracker .card,.daily")];
+				const invalid = all.filter(
+					(el) =>
+						parseFloat(getComputedStyle(el).paddingLeft) +
+							parseFloat(getComputedStyle(el, "::before").marginLeft) <
+						4,
+				);
+				const rows = new Set(
+					[...document.querySelectorAll("#week span")].map((e) => e.offsetTop),
+				);
+				const colors = [...document.querySelectorAll("#tracker *,#tracker")]
+					.filter((el) => el.getClientRects().length)
+					.filter((el) =>
+						["color", "backgroundColor", "borderTopColor"].some((k) => {
+							const rgb = getComputedStyle(el)[k].match(/\d+/g);
+							return (rgb && rgb[0] !== rgb[1]) || (rgb && rgb[1] !== rgb[2]);
+						}),
+					)
+					.map((el) => el.id || el.className || el.tagName);
+				return [invalid.length, rows.size > 1, colors.slice(0, 6)];
+			});
+			assert.deepStrictEqual(
+				issues,
+				[0, false, []],
+				"Window, streak or color regression " + width + JSON.stringify(issues),
+			);
+			await p.locator("#add").click();
+			assert.deepStrictEqual(
+				await check(),
+				[width],
+				"Dialog overflow at " + width,
+			);
+			console.log(width, "OK");
+			await p.click("#cancel");
+			await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+		}
+		{
+			await p.locator("#filter").click();
+			await p.locator("#list button").first().click();
+			assert(
+				await p
+					.locator("#editor")
+					.evaluate((el) => el.scrollWidth <= el.clientWidth),
+			);
+			await p.click("#cancel");
+			await p.click("#logout");
+			await p.locator("#welcome").waitFor();
+		}
+		assert.deepStrictEqual(errors, []);
+	} finally {
+		await browser.close();
+	}
+})().catch((e) => {
+	console.error(e);
+	process.exit(1);
+});
