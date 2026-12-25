@@ -5,26 +5,45 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recall · LeetCode and Codeforces practice</title>
 <meta name="description" content="Turn public LeetCode activity into a daily review plan. Track hints, find less-practiced topics and space out your revisions.">
-<link rel="icon" href="/static/mac.svg">
-<link rel="stylesheet" href="/static/style.css">
-<script defer src="/static/app.js?v=week2"></script>
-<link rel="stylesheet" href="/static/today.css">
-<script defer src="/static/today.js?v=sheets1"></script>
-<link rel="stylesheet" href="/static/retro.css?v=retro2"><link rel="stylesheet" href="/static/tracker.css?v=sheets1"></head>
-<body>
-<header><strong><img src="/static/mac.svg" width="36" height="36" alt="">Recall</strong>
-<nav id="nav"><a href="#previewRoot">Preview</a><a href="#film">Tour</a><a href="#method">How it works</a><a href="#questions">FAQ</a>
+<link rel="icon" href="/static/steps.svg">
+<link rel="stylesheet" href="/static/studio.css?v=23">
+<meta name="theme-color" content="#ffffff">
+<script defer src="/static/app.js?v=week2"></script><script defer src="/static/today.js?v=plain23"></script></head>
+<body><header><strong><img src="/static/steps.svg" width="31" height="31" alt="">Recall</strong><nav id="nav"><a href="#film">Tour</a><a href="#method">How it works</a><a href="#questions">FAQ</a>
 <button id="login">Sign in</button></nav><button id="logout" hidden>Sign out</button></header>
 <main>
 <p id="notice" role="status"></p>
 <section id="welcome">
-<div id="hero"><div class="intro"><h1>Hello.<br>I’m Recall.</h1>
-<p>I’ll help you pick your next <u>LeetCode</u> and <u>Codeforces</u> problems.</p>
-<button id="begin" class="primary">Start practicing</button></div><img class="mascot" src="/static/buddy.svg" width="550" height="430" alt="A smiling computer with a pencil and keyboard"></div>
-<div class="shortcuts"><h2>Quick links</h2><div class="links"><a href="#previewRoot">Preview</a><a href="#reviewDemo">Try a review</a><a id="watch" href="#film">Watch tour</a><a href="https://github.com/yugam-dtu/dsa-tracker">GitHub</a></div></div><div class="desktop"><div class="windows"><div class="window">
-<small>01 / LEETCODE</small><h2>Find a topic</h2><div id="previewRoot"></div>
-<p>Sign up to add Codeforces and get a daily plan for both platforms.</p></div>
-<div class="window" id="reviewDemo"><div class="bar"><small>TRY A REVIEW</small><small>EXAMPLE</small></div>
+<div id="hero"><div class="intro">
+<h1>Your daily<br>DSA practice.</h1>
+<p>Find gaps in your LeetCode practice, revisit past solves and choose your next Codeforces problem.</p>
+<div id="previewRoot"></div><div class="choices"><button id="begin" class="primary">Create account <span aria-hidden="true">↗</span></button><a id="watch" href="#film">Watch tour</a></div></div>
+<figure class="sketch" aria-label="Illustrative week of practice. Twelve logged solves.">
+<figcaption>Practice history <span>Example week</span></figcaption>
+<svg viewBox="0 0 440 296" role="img" aria-label="Cumulative new solves rise from one to twelve during the week.">
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#dbd8ca" stroke-dasharray="3 7" d="M38 51H417M38 111H417M38 171H417"/>
+<path stroke="currentColor" stroke-width="2.5" d="M37 21q-1 28 0 40l-.8 42 1.3 36-.9 50 .7 43q40-1 58 0l120-.5 66 1 93-1 47 .7"/>
+<path class="pen" pathLength="1" stroke="#d74725" stroke-width="3.8" d="M49 216l21-9 16-9 22-12 15 1 24-2 21 1 23-22 14-15 24-24 14-6 25-14 21-9 14-3 16-5 30-7 20-11 17-7 23-12"/>
+<g fill="#fffdf6" stroke="#cf4223" stroke-width="3">
+<circle cx="49" cy="216" r="4"/><circle cx="109" cy="186" r="4"/><circle cx="169" cy="186" r="4"/><circle cx="229" cy="126" r="4"/><circle cx="289" cy="96" r="4"/><circle cx="349" cy="81" r="4"/><circle cx="409" cy="51" r="5"/>
+</g>
+<path stroke="currentColor" stroke-width="1.7" d="M310 38q35-13 78 7m-13 2 14-2-6-10M66 79q34 2 105 0l1 34-106 .4Z"/>
+<path stroke="#d74725" stroke-width="3" d="M77 97l14-.5"/>
+</g>
+<g text-anchor="middle" font-size="18" fill="currentColor">
+<text x="17" y="57">12</text><text x="17" y="117">8</text><text x="17" y="177">4</text><text x="17" y="237">0</text>
+<text x="49" y="258">Mon</text><text x="109" y="258">Tue</text><text x="169" y="258">Wed</text><text x="229" y="258">Thu</text><text x="289" y="258">Fri</text><text x="349" y="258">Sat</text><text x="409" y="258">Sun</text>
+<text x="129" y="102">Solves</text><text x="252" y="44" font-size="21" transform="rotate(-5 252 44)">12 this week</text></g>
+</svg><div class="key"><span>12 problems solved</span><span>Mon — Sun</span></div></figure>
+</div>
+<div class="desktop"><div class="windows"><section id="method"><h2>How it works</h2>
+<div class="steps">
+<div><b>01 / Import</b><h3>Start with your solves</h3><p>Import your latest 20 LeetCode accepts. Link Codeforces for CP-31.</p></div>
+<div><b>02 / Reflect</b><h3>Make hints count</h3><p>Mark a hint or pick a topic from Striver A2Z.</p></div>
+<div><b>03 / Review</b><h3>Space out practice</h3><p>Solve alone to space reviews out. Used a hint? Try again tomorrow.</p></div>
+</div></section>
+<div class="window" id="reviewDemo"><div class="bar"><small>Sample review</small></div>
 <h2>Two Sum</h2><p>Array &nbsp;·&nbsp; Hash Table</p>
 <div class="trace" aria-label="Two plus seven equals nine"><b>2</b><b>7</b><b>11</b><b>15</b><span>→ 9</span></div>
 <p>How did you solve it?</p>
@@ -33,17 +52,11 @@
 </div></div>
 <section id="film">
 <div><small>PRODUCT TOUR &nbsp; / &nbsp; 00:26</small>
-<h2>Two profiles.<br>One plan.</h2>
+<h2>Two profiles. One plan.</h2>
 <p>See how Recall picks your next problem on each platform and schedules a review. The practice histories are illustrative.</p>
-<details><summary>Read the walkthrough</summary><p>Connect LeetCode and Codeforces. In this example, three stack problems needed hints and two math problems are still open. Recall suggests Daily Temperatures and Watermelon. The Codeforces model was trained using 10,000 public accounts. Solving Two Sum independently on its first review moves it forward three days.</p></details></div>
-<video id="movie" controls playsinline preload="none" width="1920" height="1080" poster="/static/poster.jpg?v=retro2" aria-label="Recall product tour, 26 seconds, silent"><source src="/static/recall.mp4?v=retro2" type="video/mp4"><a href="/static/recall.mp4?v=retro2">Open the film</a></video>
+<details><summary>Read the walkthrough</summary><p>Sync recent LeetCode accepts and link Codeforces in Account. Solving Two Sum independently on its first review moves it forward three days. Switch between platforms in Next 10, then mark a CP-31 exercise in Topics. The graph shows seven days of logged solves.</p></details></div>
+<video id="movie" controls playsinline preload="none" width="1920" height="1080" poster="/static/poster.jpg?v=plain23" aria-label="Recall product tour, 26 seconds, silent"><source src="/static/recall.mp4?v=plain23" type="video/mp4"><a href="/static/recall.mp4?v=plain23">Open the film</a></video>
 </section>
-<section id="method"><small>HOW IT WORKS</small><h2>From accepted to remembered.</h2>
-<div class="steps">
-<div><b>01 / Import</b><h3>Start with your solves</h3><p>Import your latest 20 LeetCode accepts. Link Codeforces for CP-31.</p></div>
-<div><b>02 / Reflect</b><h3>Make hints count</h3><p>Mark a hint or pick a topic from Striver A2Z.</p></div>
-<div><b>03 / Review</b><h3>Space out practice</h3><p>Solve alone to space reviews out. Used a hint? Try again tomorrow.</p></div>
-</div></section>
 <section id="questions"><small>FAQ</small><h2>Before you start</h2>
 <details><summary>Why use Recall alongside LeetCode?</summary><p>An accepted solution tells you the code passed. Recall tracks whether you could solve it independently and tells you when to try again.</p></details>
 <details><summary>What data does Recall use?</summary><p>Recall stores your tracker login, password hash, public handles, practice history, topic totals and activity dates. We record signup time, day-seven returns, feedback and any optional pilot comment. Linking Codeforces also saves a snapshot of up to 100 public submissions. A self-hosted alfa service reads public LeetCode data. Never share a LeetCode password or cookie here.</p></details>
@@ -67,8 +80,8 @@
 </form>
 </dialog>
 <section id="tracker" hidden>
-<div class="bar"><h1 id="greeting">Practice log</h1><button id="sync">↻ Sync now</button><button class="primary" id="add">+ Add problem</button></div>
-<p id="status"></p>
+<div class="workspace"><div class="bar"><h1 id="greeting">Practice log</h1><button id="sync">↻ Sync now</button><button class="primary" id="add">+ Add problem</button></div>
+<p id="status"></p></div>
 <div id="dailyRoot"></div>
 <div id="settings" hidden>
 <details><summary id="account"></summary>
@@ -86,7 +99,7 @@
 <p id="cfFeedback" role="status"></p>
 </details>
 <div id="extras"></div></div>
-<div id="stats" hidden><section class="overview">
+<div id="stats" hidden><div id="history"></div><section class="overview">
 <div class="card"><small>LEETCODE · ALL TIME</small><h2 id="solved"></h2><div id="counts"></div></div>
 <div class="card"><small>DAILY STREAK · UTC</small><h2 id="streak"></h2><div id="week"></div><p id="today"></p></div>
 </section>

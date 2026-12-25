@@ -29,7 +29,7 @@ function Preview() {
 	}
 	return (
 		<form className="preview" onSubmit={submit}>
-			<label htmlFor="tryHandle">Find your weak topics before signing up</label>
+			<label htmlFor="tryHandle">LeetCode username</label>
 			<div>
 				<input
 					id="tryHandle"
@@ -37,7 +37,7 @@ function Preview() {
 					required
 					maxLength={50}
 					autoCapitalize="none"
-					placeholder="Public LeetCode username"
+					placeholder="Enter your public handle"
 					value={handle}
 					onChange={(e) => {
 						setHandle(e.target.value);
@@ -72,32 +72,107 @@ function Preview() {
 }
 
 function Progress({ data }) {
-	const days = Array.from({ length: 7 }, (_, i) =>
-		new Date(Date.now() - (6 - i) * 86400000).toISOString().slice(0, 10),
+	const today = new Date().toISOString().slice(0, 10);
+	const dates = Array.from({ length: 7 }, (_, i) =>
+		new Date(Date.parse(today) - (6 - i) * 86400000).toISOString().slice(0, 10),
 	);
-	const counts = days.map(
-		(day) =>
-			data.problems.filter((p) => p.solved_at.slice(0, 10) === day).length,
-	);
+	const logged = new Map(dates.map((d) => [d, 0]));
+	for (const p of data.problems) {
+		const day = new Date(p.solved_at).toISOString().slice(0, 10);
+		if (logged.has(day)) logged.set(day, logged.get(day) + 1);
+	}
+	let total = 0;
+	const points = dates.map((day, i) => {
+		const n = logged.get(day);
+		total += n;
+		return {
+			day,
+			n,
+			total,
+			x: 35 + 50 * i,
+			label: new Date(day).toLocaleDateString("en", {
+				weekday: "short",
+				timeZone: "UTC",
+			}),
+		};
+	});
+	const y = (p) => 134 - (p.total * 100) / Math.max(1, total);
+	// Short, slightly uneven strokes between exact day totals.
+	const line = points
+		.map((p, i) => {
+			if (!i) return "M" + p.x + " " + y(p);
+			const start = y(points[i - 1]),
+				end = y(p);
+			return [0.28, 0.51, 0.76, 1]
+				.map(
+					(t, k) =>
+						"L" +
+						(p.x - 50 + t * 50) +
+						" " +
+						(start +
+							(end - start) * t +
+							(start === end ? 0 : [-0.6, 0.45, -0.3, 0][k])),
+				)
+				.join(" ");
+		})
+		.join(" ");
 	return (
-		<section className="trend">
-			<small>LOGGED SOLVES · 7 DAYS UTC</small>
-			<div className="bars">
-				{counts.map((n, i) => (
-					<div key={days[i]} title={days[i]}>
-						<b>{n}</b>
-						<i style={{ height: 3 + (52 * n) / Math.max(1, ...counts) }} />
-						{new Date(days[i]).toLocaleDateString("en", {
-							weekday: "short",
-							timeZone: "UTC",
-						})}
-					</div>
+		<figure className="trend">
+			<figcaption>
+				Practice history <span>7 days · UTC</span>
+			</figcaption>
+			<svg
+				viewBox="0 0 364 171"
+				role="img"
+				aria-label={
+					"Cumulative logged solves. " +
+					points.map((p) => p.day + " " + p.total).join(", ")
+				}
+			>
+				<path
+					d="M17 13l.6 53-.9 69 100-.7 79 1 150-.5"
+					stroke="currentColor"
+					fill="none"
+					strokeWidth="1.8"
+				/>
+				<path
+					className="pen"
+					d={line}
+					fill="none"
+					pathLength="1"
+					stroke="#e3522c"
+					strokeWidth="3"
+					strokeLinejoin="round"
+				/>
+				{points.map((p) => (
+					<g key={p.day}>
+						<title>
+							{p.day} · {p.n} logged
+						</title>
+						<circle
+							cx={p.x}
+							cy={y(p)}
+							r="3.6"
+							fill="#fffdf6"
+							stroke="#d74725"
+							strokeWidth="2"
+						/>
+						<text x={p.x} y={y(p) - 10}>
+							{p.total}
+						</text>
+						<text x={p.x} y="158">
+							{p.label}
+						</text>
+					</g>
 				))}
-			</div>
-		</section>
+			</svg>
+			<p>
+				{total} logged {total === 1 ? "solve" : "solves"} · running total over 7
+				days
+			</p>
+		</figure>
 	);
 }
-
 function Pilot({ me }) {
 	const [joined, set] = useState(me.pilot),
 		[message, show] = useState(""),
@@ -317,6 +392,11 @@ function Today({ me, data }) {
 					</button>
 				))}
 			</div>
+			{view === "Progress" &&
+				createPortal(
+					<Progress data={data} />,
+					document.getElementById("history"),
+				)}
 			{view === "Topics" && <Sheets me={me} data={data} cf={cf} />}
 			{view === "Today" && (
 				<div className="daily">

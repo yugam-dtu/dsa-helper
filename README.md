@@ -2,11 +2,11 @@
 
 # ↻ Recall
 
-**One review. One LeetCode problem. One Codeforces problem.**
+**Review one solve, pick two problems from your next ten, or practice by topic.**
 
 [Open Recall ↗](https://recall-production-ca6f730a.up.railway.app/) · [Watch the 26-second film](https://recall-production-ca6f730a.up.railway.app/#film) · [API playground](https://recall-production-ca6f730a.up.railway.app/docs)
 
-[![Animated Today demo showing LeetCode and Codeforces picks](docs/tour.gif)](https://recall-production-ca6f730a.up.railway.app/#film)
+[![Recall tour with review scheduling, Codeforces picks and topic practice](docs/tour.gif)](https://recall-production-ca6f730a.up.railway.app/#film)
 
 </div>
 
@@ -15,7 +15,7 @@
 | **Two Sum** | **Daily Temperatures** | **Watermelon** |
 | You needed a hint yesterday. Try it from memory. | Stacks needed hints on 3 of 5 rated solves. | Two math problems still need an accepted solution. |
 
-*Illustrative plan.* [Preview your topics](https://recall-production-ca6f730a.up.railway.app/) with a public LeetCode username. Sign up and choose **Connect Codeforces** to see both lists. Open **Why this problem?** for the reasoning.
+*Illustrative plan.* [Preview your topics](https://recall-production-ca6f730a.up.railway.app/) with a public LeetCode username. Sign up, open **Account** and choose **Connect Codeforces** to see both lists. Open **Why this problem?** for the reasoning.
 
 ## How well does it predict a solve?
 

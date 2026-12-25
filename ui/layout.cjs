@@ -73,6 +73,7 @@ const { chromium } = require("playwright-core"),
 			const cf = route.request().url().endsWith("codeforces");
 			const r = {
 				"/login": { access_token: "demo" },
+				"/preview": { topics: ["Array", "Graph"] },
 				"/me": {
 					login: name,
 					leetcode: name,
@@ -113,6 +114,23 @@ const { chromium } = require("playwright-core"),
 		const creds = { login: "demo", password: "demoonlytesting" };
 
 		await p.goto("http://localhost/");
+		for (const width of [320, 390, 768, 1366]) {
+			await p.setViewportSize({ width, height: 850 });
+			assert.equal(
+				await p.evaluate(() => document.documentElement.scrollWidth),
+				width,
+			);
+			await p.evaluate(() => document.fonts.ready);
+			if (process.env.SHOTS)
+				await p.screenshot({ path: ".tools/home" + width + ".png" });
+		}
+		await p.fill("#tryHandle", "Student");
+		await p.click(".preview button");
+		await p.locator(".preview span").first().waitFor();
+		assert.equal(await p.locator(".preview span").count(), 2);
+		await p.click(".preview button[type=button]");
+		assert.equal(await p.inputValue("#auth [name=leetcode]"), "Student");
+		await p.click("#closeAuth");
 		await p.locator("#login").click();
 		await p.fill("#auth [name=login]", creds.login);
 		await p.fill("#auth [name=password]", creds.password);
@@ -127,6 +145,11 @@ const { chromium } = require("playwright-core"),
 		await p.click("#submitAuth");
 		await p.locator(".queue .pickrow a").first().waitFor();
 		await p.evaluate(() => document.fonts.ready);
+		assert.equal(await p.locator(".daily .trend circle:visible").count(), 7);
+		assert.match(
+			await p.locator(".daily .trend svg").getAttribute("aria-label"),
+			/ 2$/,
+		);
 		await p.evaluate(() =>
 			document
 				.querySelectorAll("#tracker details")
@@ -136,6 +159,20 @@ const { chromium } = require("playwright-core"),
 			1440, 1366, 1280, 1024, 900, 820, 768, 430, 390, 375, 360, 320,
 		]) {
 			await p.setViewportSize({ width, height: width > 900 ? 768 : 844 });
+			if (process.env.SHOTS && [390, 1366].includes(width))
+				await p.screenshot({ path: ".tools/log" + width + ".png" });
+			assert(
+				await p.evaluate(() => {
+					const a = document
+						.querySelector(".tasks article")
+						.getBoundingClientRect();
+					const b = document
+						.querySelector(".daily .trend")
+						.getBoundingClientRect();
+					return a.right <= b.left || a.bottom <= b.top || b.bottom <= a.top;
+				}),
+				"Review and chart overlap at " + width,
+			);
 			const check = () =>
 				p.evaluate(() => [
 					document.documentElement.scrollWidth,
@@ -163,6 +200,16 @@ const { chromium } = require("playwright-core"),
 			);
 			for (const label of ["Topics", "Account", "Reviews", "Progress"]) {
 				await p.getByRole("button", { name: label, exact: true }).click();
+				if (label === "Progress") {
+					await p.locator("#history svg").waitFor();
+					assert.equal(await p.locator("#history circle:visible").count(), 7);
+					assert.match(
+						await p.locator("#history svg").getAttribute("aria-label"),
+						/ 2$/,
+					);
+				}
+				if (process.env.SHOTS && [390, 1366].includes(width))
+					await p.screenshot({ path: ".tools/" + label + width + ".png" });
 				if (label === "Topics") {
 					await p.locator(".library .pickrow a").first().waitFor();
 					await p.getByRole("button", { name: "CP-31", exact: true }).click();
@@ -176,25 +223,19 @@ const { chromium } = require("playwright-core"),
 				);
 			}
 			const issues = await p.evaluate(() => {
-				const all = [...document.querySelectorAll("#tracker .card,.daily")];
+				const all = [...document.querySelectorAll("#stats .card")];
 				const invalid = all.filter(
-					(el) =>
-						parseFloat(getComputedStyle(el).paddingLeft) +
-							parseFloat(getComputedStyle(el, "::before").marginLeft) <
-						4,
+					(el) => el.getBoundingClientRect().width < 200,
 				);
 				const rows = new Set(
 					[...document.querySelectorAll("#week span")].map((e) => e.offsetTop),
 				);
-				const colors = [...document.querySelectorAll("#tracker *,#tracker")]
-					.filter((el) => el.getClientRects().length)
-					.filter((el) =>
-						["color", "backgroundColor", "borderTopColor"].some((k) => {
-							const rgb = getComputedStyle(el)[k].match(/\d+/g);
-							return (rgb && rgb[0] !== rgb[1]) || (rgb && rgb[1] !== rgb[2]);
-						}),
+				const colors = [...document.querySelectorAll("#stats .card")]
+					.filter(
+						(el) =>
+							getComputedStyle(el).backgroundColor !== "rgb(255, 255, 255)",
 					)
-					.map((el) => el.id || el.className || el.tagName);
+					.map((el) => el.className);
 				return [invalid.length, rows.size > 1, colors.slice(0, 6)];
 			});
 			assert.deepStrictEqual(
