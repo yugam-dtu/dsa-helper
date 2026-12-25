@@ -1074,3 +1074,11 @@ The homepage and GitHub Pages showcase take visual cues from [Meet Mac](https://
 The first browser check caught a missing watch button ID. Restoring it on the tour shortcut fixed the event handler. A screenshot also revealed white text on the redesigned white dashboard. We switched those headings and chart labels to black and repeated the desktop and phone checks.
 
 **Quiz.** Why does a missing HTML ID stop JavaScript from registering later buttons? **Exercise.** Change the mascot hover rotation in retro.css and check that reduced-motion mode still feels comfortable.
+
+## Milestone 20 — Window alignment and retro tour
+
+The old stylesheet used ID selectors to set horizontal padding to zero. These selectors won over the newer section class. The striped bar’s negative margin then pushed it through both borders. We matched the selectors in both copies of retro.css. Each window now reserves 28 pixels on desktop and 20 on phones. Its stripes sit 7 or 6 pixels inside the border. The three explanation columns share rows on desktop and stack on mobile. Hiding overflow alone would leave text against the border.
+
+The first retro release still played the earlier green film. The new motion/tour.py loads the same Baloo font, mac.svg and buddy.svg as the website. It draws monochrome windows, zooms into each example and shows the review changing to three days. Skia renders the vector art and imageio-ffmpeg encodes 1,560 frames at 60 fps. The film is a silent illustration with example accounts. We regenerated the poster, GIF and GitHub stills from the new film. The HTML uses versioned asset links so browsers can pick up the replacement.
+
+**Quiz.** Why can an older CSS rule win even when a newer stylesheet loads last? **Exercise.** Inspect the FAQ padding in browser developer tools at 375 and 1024 pixels.

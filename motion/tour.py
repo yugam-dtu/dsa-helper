@@ -5,13 +5,9 @@ from math import sin, cos, pi
 W, H = 1920, 1080
 surface = s.Surface(W, H)
 c = surface.getCanvas()
-ink = "#0B372F"
-dark = "#082D28"
-lime = "#D0FA7E"
-white = "#FAFBF5"
-muted = "#546D65"
-gray = "#EDF2EA"
-coral = "#FFB686"
+ink = dark = "#080808"
+white = "#ffffff"
+gray = "#c7c7c7"
 
 
 def col(h, a=1):
@@ -41,11 +37,15 @@ def line(x, y, X, Y, color, sw=2, a=1):
 
 @lru_cache(None)
 def font(size, kind):
-    family = {"i": "Georgia", "m": "Menlo"}.get(kind, "Helvetica Neue")
-    style = {"b": s.FontStyle.Bold(), "i": s.FontStyle.Italic()}.get(
-        kind, s.FontStyle.Normal()
-    )
-    f = s.Font(s.Typeface.MakeFromName(family, style), size)
+    if kind == "m":
+        f = s.Font(s.Typeface.MakeFromName("Menlo", s.FontStyle.Bold()), size)
+    else:
+        v = s.FontArguments.VariationPosition
+        coords = v.Coordinates([v.Coordinate(0x77676874, 800 if kind == "b" else 600)])
+        face = s.Typeface.MakeFromFile("static/baloo.ttf").makeClone(
+            s.FontArguments().setVariationDesignPosition(v(coords))
+        )
+        f = s.Font(face, size)
     f.setSubpixel(True)
     f.setEdging(s.Font.Edging.kAntiAlias)
     return f
@@ -75,19 +75,6 @@ def scale(x, y, z, rot=0):
     c.translate(-x, -y)
 
 
-def logo(x, y, z=1):
-    scale(x, y, z)
-    box(x - 38, y - 38, 76, 76, 22, lime)
-    c.drawArc(
-        s.Rect.MakeXYWH(x - 23, y - 23, 46, 46), 215, 302, False, paint(ink, 1, 6)
-    )
-    line(x - 20, y - 23, x - 20, y - 10, ink, 5)
-    line(x - 20, y - 10, x - 7, y - 10, ink, 5)
-    line(x - 9, y + 2, x - 3, y + 8, ink, 5)
-    line(x - 3, y + 8, x + 11, y - 6, ink, 5)
-    c.restore()
-
-
 def pointer(x, y, age):
     scale(x, y, 1 - 0.19 * sin(pi * E((age + 0.1) / 0.22)))
     path = s.Path()
@@ -102,340 +89,260 @@ def pointer(x, y, age):
         dot(x, y, 13 + 84 * age / 0.62, ink, 1 - age / 0.62, 4)
 
 
-def card(x, y, w, h):
-    for i in range(14, 0, -1):
-        box(x - i * 2, y + 18 - i, w + 4 * i, h + 3 * i, 34 + i * 2, dark, 0.008)
-    box(x, y, w, h, 36, "#FFFFFF")
-    box(x, y, w, h, 36, ink, 0.12, 2)
+def rect(x, y, w, h, fill=white, stroke=5):
+    box(x, y, w, h, 0, fill)
+    box(x, y, w, h, 0, ink, 1, stroke)
 
 
-# Recall / cinematic product walkthrough. Run from the repository root.
-
-from math import exp
-
-dark = "#061D1B"
-mint = "#70F4CC"
-blue = "#A7C9FF"
-paper = "#F3F3E9"
-
-
-def grad(x, y, r, color, alpha):
-    p = s.Paint(AntiAlias=True)
-    p.setShader(
-        s.GradientShader.MakeRadial((x, y), r, [col(color, alpha), col(color, 0)])
-    )
-    c.drawCircle(x, y, r, p)
+def window(x, y, w, h, label):
+    box(x + 16, y + 16, w, h, 0, ink)
+    rect(x, y, w, h)
+    for i in range(6):
+        line(x + 15, y + 16 + 7 * i, x + w - 15, y + 16 + 7 * i, ink, 3)
+    width = font(25, "m").measureText(label) + 52
+    box(x + w / 2 - width / 2, y + 5, width, 55, 0, white)
+    txt(label, x + w / 2, y + 43, 25, ink, "m", "c")
+    line(x, y + 66, x + w, y + 66, ink, 5)
 
 
-def arc(x, y, r, start, extent, h, w):
-    c.drawArc(
-        s.Rect.MakeXYWH(x - r, y - r, r * 2, r * 2),
-        start,
-        extent,
-        False,
-        paint(h, 1, w),
-    )
+def button(x, y, w, text, active=False):
+    rect(x, y, w, 87, ink if active else gray)
+    txt(text, x + w / 2, y + 57, 36, white if active else ink, "b", "c")
 
 
-def back(t, day=False):
-    c.clear(col(paper if day else dark))
-    grad(480 + 200 * sin(t), 220, 1170, mint, 0.12 if day else 0.17)
-    grad(1610, 930 + 100 * cos(t), 900, lime, 0.24 if day else 0.14)
-    for j in range(31):
-        x = j * 74 - 155 + (t * 16) % 74
-        line(x, 0, x, 1080, ink if day else mint, 1, 0.05)
-    for j in range(16):
-        line(0, 74 * j, 1920, 74 * j, ink if day else mint, 1, 0.05)
+def icon(name):
+    dom = s.SVGDOM.MakeFromStream(s.FILEStream("static/" + name + ".svg"))
+    return dom
 
 
-def fly(t, d=0.64):
-    return 1 - E(t / d)
+buddy = icon("buddy")
+mac = icon("mac")
 
 
-def reveal(st, x, y, size, t, h=ink, k="b", delay=0.04):
-    w = font(size, k).measureText(st)
-    x -= w / 2
+def draw_icon(dom, x, y, w, h):
     c.save()
-    c.clipRect(s.Rect.MakeXYWH(-100, y - size, 2300, size * 1.28))
-    for j, l in enumerate(st):
-        a = fly(t - j * delay, 0.58)
-        txt(l, x, y + size * 1.34 * a, size, h, k)
-        x += font(size, k).measureText(l)
+    c.translate(x, y)
+    dom.setContainerSize(s.Size.Make(w, h))
+    dom.render(c)
     c.restore()
 
 
-def orbital(t, x, y, r, tilt=1):
-    # Project a rotating toroidal ribbon. Light and line width vary with depth.
-    for j in range(56):
-        a = j * pi / 28 + t * 0.39
-        z = sin(a)
-        xx = x + r * cos(a)
-        yy = y + r * z * 0.52
-        c.save()
-        c.translate(xx, yy)
-        c.rotate(tilt * 22 + 28 * cos(a + t * 0.6))
-        c.drawOval(
-            s.Rect.MakeXYWH(-r * 0.29, -r * 0.49, r * 0.58, r * 0.98),
-            paint(mint if j % 6 else lime, 0.16 + 0.11 * z, 1.7 + z),
-        )
-        c.restore()
+c.clear(col(white))
+for x in range(0, W, 10):
+    for y in range(0, H, 10):
+        dot(x, y, 1.6, ink, 0.6)
+pattern = surface.makeImageSnapshot()
 
 
-def corner(n, title, day=False):
-    h = ink if day else white
-    logo(110, 94, 0.76)
-    txt("Recall", 161, 110, 44, h)
-    txt("0" + str(n) + "   /   " + title, 1835, 104, 24, h, "m", "r")
+def desktop():
+    c.drawImage(pattern, 0, 0)
+    rect(0, 0, W, 85, gray)
+    draw_icon(mac, 34, 13, 58, 58)
+    for x, label in [
+        (112, "Recall"),
+        (315, "Preview"),
+        (515, "Tour"),
+        (665, "How it works"),
+        (969, "FAQ"),
+        (1710, "Sign in"),
+    ]:
+        txt(label, x, 58, 40)
 
 
 def intro(t):
-    back(t)
-    scale(960, 540, 1.25 - 0.25 * E(t / 0.9) + 0.12 * t, 12 - 18 * E(t / 2.8))
-    orbital(t, -95, 495, 630)
-    orbital(t + 2, 2025, 500, 660, -1)
-    c.restore()
-    scale(960, 530, 0.87 + 0.13 * E(t / 0.85) + 0.85 * E((t - 2.5) / 0.65))
-    reveal("What should I", 960, 486, 140, t, white)
-    reveal("solve next?", 960, 668, 178, t - 0.36, lime, "i")
+    desktop()
+    box(0, 88, W, 849, 0, white)
+    line(0, 937, W, 937, ink, 5)
+    for j, word in enumerate(["Hello.", "I’m Recall."]):
+        a = E((t - 0.2 * j) / 0.68)
+        txt(word, 206, 332 + j * 142 + 55 * (1 - a), 155, ink, "b", "l", a)
     txt(
-        "L E E T C O D E     +     C O D E F O R C E S",
-        960,
-        810,
-        24,
-        white,
-        "m",
-        "c",
-        E(t - 1),
+        "Your next LeetCode and Codeforces",
+        212,
+        566,
+        47,
+        ink,
+        "r",
+        "l",
+        E((t - 0.32) / 0.6),
     )
+    txt(
+        "problems, in one daily plan.", 212, 619, 47, ink, "r", "l", E((t - 0.47) / 0.6)
+    )
+    button(212, 680, 367, "Start practicing", 2.69 < t < 2.94)
+    scale(1330, 480, max(0.001, pop((t - 0.14) / 0.88)), (1 - E(t / 0.95)) * 13)
+    draw_icon(buddy, 993, 190 + 7 * sin(3 * t), 707, 553)
     c.restore()
+    txt("Quick links", 212, 847, 49)
+    for j, label in enumerate(["Preview", "Try a review", "Watch tour", "GitHub"]):
+        x = 210 + j * 375
+        rect(x, 883, 375, 108, gray)
+        txt(label, x + 34, 951, 39)
+        line(x + 300, 960, x + 340, 920, ink, 5)
+        line(x + 310, 920, x + 340, 920, ink, 5)
+        line(x + 340, 920, x + 340, 950, ink, 5)
+    pointer(
+        1760 - 1289 * E((t - 1.55) / 1.15), 1160 - 401 * E((t - 1.55) / 1.15), t - 2.7
+    )
 
 
-def profiles(t):
-    back(t, True)
-    corner(1, "PUBLIC HANDLES", True)
-    reveal("Two profiles. One plan.", 960, 328, 100, t, ink, "b", 0.019)
-    for i, (name, accent, st) in enumerate(
-        [
-            ("LeetCode", coral, "Skill totals  /  Hints"),
-            ("Codeforces", blue, "Submissions  /  Ratings"),
-        ]
-    ):
-        a = fly(t - 0.18 * i, 0.85)
-        x = 190 + 810 * i + (i * 2 - 1) * a * 990
-        scale(
-            x + 364,
-            590,
-            1 + 0.055 * sin(t * 2 + i),
-            (-1 if i == 0 else 1) * (a * 18 + 3),
+def sync(t):
+    desktop()
+    scale(960, 542, max(0.01, pop(t / 0.62)))
+    window(238, 199, 1444, 710, "01  /  PUBLIC HANDLES")
+    txt("Two profiles. One plan.", 345, 429, 95)
+    for i, label in enumerate(["LeetCode", "Codeforces"]):
+        x = 345 + i * 640
+        txt(label, x, 555, 48)
+        rect(x, 594, 595, 97)
+        st = ["alex_stack", "alex_math"][i][: int(10 * E((t - 0.45 - i * 0.45) / 0.8))]
+        txt(st, x + 31, 658, 40, ink, "m")
+        if t < 2 and len(st) < 10:
+            box(x + 35 + len(st) * 24, 613, 4, 58, 0, ink)
+    button(345, 747, 364, "Synced" if t > 2.33 else "Sync now", t > 2.23)
+    for i in range(18):
+        rect(
+            766 + 44 * i, 763, 37, 55, ink if i < 18 * E((t - 2.26) / 0.8) else white, 3
         )
-        card(x, 448, 724, 255)
-        dot(x + 112, 575, 66, accent)
-        txt("</>" if not i else "CF", x + 112, 592, 46, ink, "m", "c")
-        txt(name, x + 217, 561, 60)
-        txt(st, x + 220, 626, 27, muted, "m")
-        c.restore()
-    a = E((t - 1.42) / 0.3)
-    scale(960, 876, max(0.001, pop((t - 0.65) / 0.54)) - 0.07 * sin(pi * a))
-    box(720, 813, 480, 120, 60, ink if a < 0.5 else lime)
-    txt(
-        "Sync now" if a < 0.5 else "Synced",
-        960,
-        888,
-        43,
-        white if a < 0.5 else ink,
-        "b",
-        "c",
-    )
     c.restore()
     pointer(
-        1720 - 625 * E((t - 0.55) / 1.03) + 500 * E((t - 1.8) / 0.65),
-        1100 - 220 * E((t - 0.55) / 1.03) + 350 * E((t - 1.8) / 0.65),
-        t - 1.57,
+        1630 - 1021 * E((t - 1.37) / 0.88),
+        1110 - 301 * E((t - 1.37) / 0.88) + 340 * E((t - 2.48) / 0.48),
+        t - 2.25,
     )
-    for i in range(28):
-        a = i * pi / 14
-        d = E((t - 1.55) / 1.1)
-        if d > 0:
-            dot(
-                960 + cos(a) * (255 + d * 800),
-                875 + sin(a) * (88 + d * 800),
-                6 * (1 - d),
-                mint,
-            )
 
 
-def picks(t):
-    back(t)
-    corner(2, "TODAY    /    EXAMPLE")
-    # An animated camera tracks between the two primary cards.
-    L = E((t - 1.55) / 0.8) - E((t - 4.12) / 1.04)
-    R = E((t - 4.12) / 1.04) - E((t - 7.2) / 0.81)
+def today(t):
+    desktop()
+    # Pan between columns of the same window. Keep the active card centered.
+    a = E((t - 1.64) / 0.8) - E((t - 4.57) / 0.88)
+    b = E((t - 4.57) / 0.88) - E((t - 7.55) / 0.72)
+    zoom = 1 + 0.95 * (a + b)
     c.save()
     c.translate(960, 540)
-    c.scale(1 + 0.73 * (L + R), 1 + 0.73 * (L + R))
-    c.translate(-960 + 409 * (L - R), -540 - 58 * (L + R))
-    reveal("Today", 960, 305 - 120 * (L + R), 135, t, white)
-    for i, (name, topic, title, badge, reason) in enumerate(
+    c.scale(zoom, zoom)
+    c.translate(-960 - 539 * b, -540 - 96 * (a + b))
+    window(106, 155, 1708 + 300 * b, 814, "02  /  TODAY    •    EXAMPLE")
+    txt("Today", 167, 358, 109)
+    txt("One review and two fresh problems.", 610, 341, 44, ink, "r")
+    for j, (label, topic, name, why, detail) in enumerate(
         [
             (
+                "REVIEW",
+                "Due today",
+                "Two Sum",
+                "You used a hint last time.",
+                "Try it from memory.",
+            ),
+            (
                 "LEETCODE",
-                "Stack",
+                "Practice · Stack",
                 "Daily Temperatures",
-                "Topic practice",
-                "Hints on 3 of 5 stack problems.",
+                "You needed hints on 3 of",
+                "5 rated stack problems.",
             ),
             (
                 "CODEFORCES",
-                "Math",
+                "Practice · Math",
                 "Watermelon",
-                "Rating 800",
-                "2 of 6 math problems still open.",
+                "2 of 6 math problems",
+                "still have no accepted solve.",
             ),
         ]
     ):
-        x = 170 + 810 * i + 220 * (L if i else -R)
-        y = 378 + fly(t - 0.19 * i, 0.81) * 860
-        v = E((t - (2.68 if not i else 5.53)) / 0.33)
-
-        scale(x + 385, y + 240, 1, (-1 if not i else 1) * fly(t - 0.19 * i, 0.82) * 13)
-        box(x, y, 770, 498, 42, white)
-        dot(x + 63, y + 61, 13, blue if i else coral)
-        txt(name, x + 100, y + 70, 26, ink, "m")
-        txt(badge, x + 710, y + 70, 22, muted, "m", "r")
-        txt("Practice  /  " + topic, x + 49, y + 150, 31, "#097657")
-        txt(title, x + 48, y + 230, 61)
-        txt("Why this problem?", x + 48, y + 302, 31, ink)
-        txt("–" if v > 0.5 else "+", x + 682, y + 304, 40)
-        txt(reason, x + 49, y + 349 + 22 * (1 - v), 29, muted, "r", "l", v)
-        box(x + 48, y + 385, 313, 79, 20, ink)
-        txt("Open problem", x + 204, y + 435, 28, white, "b", "c")
-        box(x + 378, y + 385, 341, 79, 20, gray)
-        txt("Needed hint", x + 549, y + 435, 28, ink, "b", "c")
+        x = 164 + j * 539 + 250 * ((j - 1) * a + (j - 2) * b)
+        y = 418
+        scale(x + 256, y + 233, max(0.001, pop((t - 0.14 * j) / 0.68)))
+        rect(x, y, 514, 458, gray if j == 0 else white)
+        txt("0" + str(j + 1) + " / " + label, x + 25, y + 57, 26, ink, "m")
+        txt(topic, x + 25, y + 123, 37)
+        txt(name, x + 25, y + 186, 48)
+        line(x + 25, y + 196, x + 25 + font(48, "b").measureText(name), y + 196, ink, 3)
+        age = t - [99, 3.1, 6.02][j]
+        txt(("– " if age >= 0 else "+ ") + "Why this problem?", x + 25, y + 252, 33)
+        v = E(age / 0.23)
+        txt(why, x + 26, y + 303 + 10 * (1 - v), 33, ink, "r", "l", v)
+        txt(detail, x + 26, y + 343 + 10 * (1 - v), 33, ink, "r", "l", v)
+        for k, st in enumerate(["Solved", "Needed hint"]):
+            rect(x + 25 + k * 237, y + 370, 226, 62, white, 3)
+            txt(st, x + 138 + k * 237, y + 411, 29, ink, "b", "c")
         c.restore()
-        age = t - (2.68 if not i else 5.53)
-        if -0.71 < age < 1.13:
+    c.restore()
+    for trigger in (3.1, 6.02):
+        age = t - trigger
+        if -0.6 < age < 1:
             pointer(
-                x + 686 + 270 * fly(age + 0.71, 0.71) + 380 * E((age - 0.46) / 0.67),
-                y + 299 + 420 * fly(age + 0.71, 0.71) + 420 * E((age - 0.46) / 0.67),
+                1510 - 470 * E((age + 0.6) / 0.6) + 1000 * E((age - 0.12) / 0.58),
+                1160 - 510 * E((age + 0.6) / 0.6) + 480 * E((age - 0.12) / 0.58),
                 age,
             )
-    txt(
-        "01   /   REVIEW          +          02   /   NEW PROBLEMS",
-        960,
-        988,
-        24,
-        lime,
-        "m",
-        "c",
-    )
-    c.restore()
 
 
-def model(t):
-    back(t)
-    corner(3, "CODEFORCES    /    TRAINING")
-    scale(1410, 550, 1 + 0.07 * t, 23 * t)
-    orbital(t, 1410, 550, 329)
-    c.restore()
-    for j in range(3):
-        arc(
-            1410,
-            550,
-            275 + j * 23,
-            t * 48 + j * 74,
-            260 * E((t - j * 0.1) / 1.3),
-            [lime, mint, blue][j],
-            6,
-        )
-    txt("AUC", 1410, 503, 36, white, "m", "c")
-    txt(f"{0.6877 * E(t / 1.48):.3f}", 1410, 632, 113, lime, "b", "c")
-    txt("PUBLIC ACCOUNTS", 130, 350, 30, mint, "m")
-    txt(f"{round(10000 * E(t / 1.34)):,}", 118, 569, 225, white)
-    txt("One trained model.", 132, 692, 78, lime, "i")
-    txt("LightGBM   /   39,510 test attempts", 137, 795, 31, white, "m")
+def research(t):
+    desktop()
+    window(170, 165, 1580, 785, "03  /  CODEFORCES    •    TEST RESULTS")
+    txt(f"{round(10000 * E(t / 1.25)):,}", 270, 468, 166)
+    txt("public accounts", 278, 542, 61)
+    txt("Predicting a solve within 7 days", 280, 648, 42, ink, "r")
+    txt("39,510 test attempts", 280, 730, 33, ink, "m")
+    for i, (name, n) in enumerate(
+        [("Rating only", 0.558), ("Logistic regression", 0.677), ("LightGBM", 0.688)]
+    ):
+        y = 365 + i * 159
+        v = E((t - 0.23 * i) / 1.2)
+        txt(name, 1010, y, 39)
+        txt(f"{v * n:.3f}", 1650, y, 34, ink, "m", "r")
+        rect(1010, y + 26, 641, 59)
+        box(1016, y + 32, 628 * n * v, 47, 0, ink if i == 2 else gray)
+    txt("AUC  /  HIGHER IS BETTER", 1010, 864, 25, ink, "m")
 
 
 def review(t):
-    back(t, True)
-    corner(4, "SPACED REVIEW", True)
-    reveal("Remember it tomorrow?", 960, 301, 103, t, ink, "b", 0.018)
-    z = E((t - 0.38) / 0.92) - E((t - 2.21) / 0.84)
-    scale(960, 540, 1 + 0.45 * z)
-    c.translate(-145 * z, 0)
-    card(345, 400, 1230, 347)
-    txt("Two Sum", 418, 536, 74)
-    txt("REVIEW DUE", 420, 623, 29, muted, "m")
-    a = E((t - 1.64) / 0.28)
-    scale(1210, 572, 1 - 0.08 * sin(pi * a))
-    box(930, 496, 553, 148, 33, lime if a > 0.5 else ink)
-    txt(
-        "Solved alone" if a < 0.5 else "Next in 3 days",
-        1206,
-        588,
-        52,
-        white if a < 0.5 else ink,
-        "b",
-        "c",
-    )
+    desktop()
+    z = E((t - 0.15) / 0.88) - E((t - 1.88) / 0.8)
+    scale(960, 530, 1 + 0.28 * z)
+    window(307, 182, 1306, 578, "04  /  REVIEW")
+    txt("Two Sum", 405, 421, 107)
+    txt("First review   /   Array", 414, 499, 39, ink, "m")
+    button(411, 565, 455, "Used a hint")
+    button(906, 565, 590, "Next in 3 days" if t > 1.56 else "Solved alone", t > 1.5)
     c.restore()
     pointer(
-        1650 - 335 * E((t - 0.69) / 1.05) + 570 * E((t - 2.05) / 0.65),
-        1000 - 413 * E((t - 0.69) / 1.05) + 550 * E((t - 2.05) / 0.65),
-        t - 1.76,
+        1790 - 430 * E((t - 0.54) / 0.98) + 760 * E((t - 1.74) / 0.76),
+        1190 - 542 * E((t - 0.54) / 0.98) + 550 * E((t - 1.74) / 0.76),
+        t - 1.52,
     )
-    c.restore()
-    for j, num in enumerate([1, 3, 7, 14, 30]):
-        x = 430 + j * 265
-        v = E((t - 2.43 - j * 0.18) / 0.48)
-        if j < 4:
-            line(x, 893, x + 265 * v, 893, ink, 4)
-        if v:
-            dot(x, 893, 72 * v, lime if j == 1 else ink)
-            txt(str(num) + "d", x, 907, 38, ink if j == 1 else white, "b", "c", v)
+    for j, label in enumerate(["1 day", "3 days", "7 days", "14 days", "30 days"]):
+        x = 310 + j * 268
+        scale(x + 117, 905, max(0.001, pop((t - 2.23 - j * 0.14) / 0.53)))
+        button(x, 854, 232, label, j == 1)
+        c.restore()
 
 
-def outro(t):
-    back(t)
-    orbital(t, 32, 581, 559)
-    orbital(t + 1, 1930, 440, 538)
-    scale(960, 490, 0.72 + 0.28 * pop(t / 0.9))
-    logo(710, 483, 2.2)
-    txt("Recall", 841, 539, 169, white)
+def end(t):
+    desktop()
+    scale(960, 570, max(0.01, pop(t / 0.63)))
+    window(220, 197, 1480, 716, "RECALL")
+    draw_icon(buddy, 307, 349, 537, 420)
+    txt("Recall", 919, 531, 157)
+    txt("Make practice a habit.", 926, 628, 56)
+    button(929, 697, 450, "Start practicing", t > 2.45)
     c.restore()
-    reveal("Know what to practice.", 960, 718, 69, t - 0.48, lime, "i", 0.016)
-    txt(
-        "github.com/yugam-dtu/dsa-tracker",
-        960,
-        868,
-        27,
-        white,
-        "m",
-        "c",
-        E((t - 1) / 0.54),
+    pointer(
+        1670 - 430 * E((t - 1.34) / 1.12), 1100 - 340 * E((t - 1.34) / 1.12), t - 2.45
     )
 
 
 def frame(t):
-    starts = [0, 3, 6, 14, 18, 22.5]
-    i = max(j for j, x in enumerate(starts) if x <= t)
-    c.save()
-    [intro, profiles, picks, model, review, outro][i](t - starts[i])
-    c.restore()
-    for j, start in enumerate(starts[1:]):
-        dt = t - start
-        if abs(dt) < 0.4:
-            if j % 2 == 0:
-                for m, h in enumerate([mint, lime, dark]):
-                    r = 1500 * E(1 - (abs(dt - 0.04 * m) / 0.28))
-                    if r:
-                        dot(960, 540, r, h)
-            else:
-                for m, h in enumerate([blue, ink, lime]):
-                    x = -2900 + 5500 * E((dt + 0.36 - m * 0.045) / 0.62)
-                    c.save()
-                    c.skew(-0.16, 0)
-                    box(x, -50, 2680, 1200, 15, h)
-                    c.restore()
+    starts = [0, 3.2, 6.7, 15.3, 18.8, 22.8]
+    i = max(j for j, start in enumerate(starts) if start <= t)
+    [intro, sync, today, research, review, end][i](t - starts[i])
+    for start in starts[1:]:
+        if abs(t - start) < 0.31:
+            for n in range(18):
+                k = E((t - start + 0.255 - 0.002 * n) / 0.48)
+                box(-3400 + 5350 * k, n * 60, 3380, 61, 0, ink)
+                box(-3200 + 5350 * k, n * 60, 3100, 53, 0, gray)
 
 
 def render():
@@ -480,7 +387,7 @@ def render():
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
-        for t in [2, 5, 7.4, 9.6, 12.7, 16, 21.8, 25]:
+        for t in [2, 5, 8, 10.7, 13.7, 17, 22, 25]:
             frame(t)
             surface.makeImageSnapshot().resize(640, 360).save(
                 ".tools/film/new" + str(t) + ".png", s.kPNG

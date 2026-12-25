@@ -210,7 +210,10 @@ footer {
 	gap: 32px;
 	align-items: start;
 }
-.desktop section,
+.desktop > section,
+.desktop > #film,
+.desktop > #method,
+.desktop > #questions,
 .window,
 #tracker .card,
 .daily,
@@ -457,7 +460,10 @@ footer {
 		margin-bottom: -36px;
 		font-size: 28px;
 	}
-	.desktop section,
+	.desktop > section,
+	.desktop > #film,
+	.desktop > #method,
+	.desktop > #questions,
 	.window,
 	#tracker .card,
 	.daily,
@@ -522,3 +528,10 @@ footer {
 		scroll-behavior: auto !important;
 	}
 }
+
+#method .steps { gap:clamp(18px, 2.6vw, 36px); margin-top:24px }
+#method .steps h3 { margin:12px 0 8px; line-height:1.2 }
+#method .steps p { margin:0 }
+#questions details:last-child {padding-bottom:0}
+@media (min-width:821px) {#method .steps>div {display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0;align-content:start}}
+@media (max-width:820px) {#method .steps {grid-template-columns:1fr}}
