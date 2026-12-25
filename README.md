@@ -1,49 +1,35 @@
-[![Recall · Know what to solve again](docs/cover.svg)](https://recall-production-ca6f730a.up.railway.app/)
-
 <div align="center">
 
-**[Open Recall](https://recall-production-ca6f730a.up.railway.app/)** &nbsp; · &nbsp; **[Watch the 23-second film](https://recall-production-ca6f730a.up.railway.app/#film)** &nbsp; · &nbsp; [API playground](https://recall-production-ca6f730a.up.railway.app/docs) &nbsp; · &nbsp; [Build notes](NOTES.md)
+# ↻ Recall
+
+**One review. One LeetCode problem. One Codeforces problem.**
+
+[Open Recall ↗](https://recall-production-ca6f730a.up.railway.app/) · [Watch the 26-second film](https://recall-production-ca6f730a.up.railway.app/#film) · [API playground](https://recall-production-ca6f730a.up.railway.app/docs)
+
+[![Animated Today demo showing LeetCode and Codeforces picks](docs/tour.gif)](https://recall-production-ca6f730a.up.railway.app/#film)
 
 </div>
 
-## Why I built Recall
+| 🟢 Review | 🟠 LeetCode | 🔵 Codeforces |
+|---|---|---|
+| **Two Sum** | **Daily Temperatures** | **Watermelon** |
+| You needed a hint yesterday. Try it from memory. | Stacks needed hints on 3 of 5 rated solves. | Two math problems still need an accepted solution. |
 
-Two weeks after getting *Accepted* on Two Sum, could you still find the complement in one pass? The green check doesn't tell you whether you needed a hint or when to try again.
+*Illustrative plan.* [Preview your topics](https://recall-production-ca6f730a.up.railway.app/) with a public LeetCode username. Sign up and choose **Connect Codeforces** to see both lists. Open **Why this problem?** for the reasoning.
 
-**Recall turns a LeetCode history into a short daily practice plan.** It brings back problems when they are due, makes the ones you needed help with easy to find, and explains the reason behind each recommendation.
+## How well does it predict a solve?
 
-<div align="center">
+[![LightGBM test AUC of 0.688 on a study of 10,000 accounts](docs/model.jpg)](docs/results.md)
 
-[![Animated preview of reviewing Two Sum and scheduling the next attempt](docs/tour.gif)](https://recall-production-ca6f730a.up.railway.app/static/recall.mp4)
+| Rating alone | Logistic regression | LightGBM |
+|:---:|:---:|:---:|
+| 0.558 AUC | 0.677 AUC | **0.688 AUC** |
 
-[Play the full 1080p video](https://recall-production-ca6f730a.up.railway.app/static/recall.mp4) · Silent, 23 seconds · Illustrative data
+The model estimates acceptance within seven days of a first Codeforces submission. Only 44 of 39,510 test attempts scored 50–70%. Recall labels those estimates experimental and separates unscored alternatives. LeetCode uses hints and topic counts.
 
-</div>
+[View all nine results](docs/results.md) · [Training guide](NOTES.md#milestone-14--measuring-the-recommender) · [Setup](docs/SETUP.md)
 
-## Try it in a minute
-
-1. **[Open the app](https://recall-production-ca6f730a.up.railway.app/)** and try the Two Sum example. Click **Used a hint**, then **Solved alone** to see how the date changes. No account is required for the example.
-2. **Start practicing** with a separate tracker login and your public LeetCode username. Never enter a LeetCode password or session cookie.
-3. **Sync now** to import your latest 20 accepted submissions and load your all-time stats. Use **Add problem** to fill older gaps.
-4. **Open Due only** and retry a problem from memory. Choose a result after you finish. Use **Edit** to correct a topic or hint without starting a new review.
-
-## Optional Codeforces sync
-
-After signing in, expand **Connect Codeforces** and save a public handle.
-Recall reads the latest 100 public submissions through the official API.
-**Sync now** and scheduled checks update both providers. The snapshot is
-cached for five minutes. Unlink to remove it. These counts are separate
-from LeetCode reviews.
-
-## Today and the student pilot
-
-Preview your least-practiced LeetCode topics before signup. After signing in, **Today** shows one due review when available and up to two fresh practice problems. Open **Why this problem?** when you want a topic hint. Record how it went, see your weekly chart, or join the first ten volunteers under **Student pilot**. We ask what confused you. Please leave private information out of feedback.
-
-The experimental Codeforces model trained on 1,367,180 examples from a sample of 10,000 accounts. It reached 0.688 AUC on the fixed test set versus 0.558 for the rating-only baseline. The model uses historical ratings and practice patterns. It rarely produces five trustworthy matches in the 50–70% range. Recall lists unscored alternatives separately. LeetCode suggestions use topic rules. Review dates always follow the existing schedule.
-
-**[Model results and calibration](docs/results.md)** · [Pilot data](docs/codeforces-200.md) · [10,000-user audit](docs/codeforces-10000.md) · [Training instructions](NOTES.md#milestone-14--measuring-the-recommender)
-
-For UI changes, run `cd ui && npm ci && npm run build`. The compiled React assets ship with FastAPI. Use **Delete account and data** to remove your tracker account. See [pilot operations](NOTES.md#milestone-15--student-pilot) for retention definitions, backups and limitations.
+<details><summary><strong>Explore review scheduling, architecture and local setup</strong></summary>
 
 ## How a review works
 
@@ -112,4 +98,7 @@ See the [setup guide](docs/SETUP.md) for database storage, deployment and shutdo
 - The [self-hosted alfa API](https://github.com/alfaarghya/alfa-leetcode-api) returns a rolling window of accepted submissions. More than 20 between syncs can leave gaps. An empty result can also mean private history.
 - Sync targets a four-hour interval while the service is running. Hosting sleep, limited trial credits, caches and rate limits can delay updates. A manual sync can refresh the list sooner.
 
-Built by [Yugam Grover](https://github.com/yugam-dtu).
+
+</details>
+
+Built by [Yugam Grover](https://github.com/yugam-dtu) · [Learning notes](NOTES.md) · [React source](ui/today.jsx) · [Motion design](motion/tour.py)

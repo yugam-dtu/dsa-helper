@@ -30,7 +30,8 @@ function Preview() {
 			<label htmlFor="tryHandle">Find your weak topics before signing up</label>
 			<div>
 				<input
-					id="tryHandle" disabled={loading}
+					id="tryHandle"
+					disabled={loading}
 					required
 					maxLength={50}
 					autoCapitalize="none"
@@ -185,27 +186,53 @@ function DeleteAccount() {
 	);
 }
 
-function Today({ me, data }) {
-	const [picks, set] = useState(null),
+function usePractice(source, version) {
+	const [plan, set] = useState(null),
 		[error, show] = useState(""),
-		[pending, wait] = useState(false),
-		[done, finish] = useState({}),
 		[retry, again] = useState(0);
 	useEffect(() => {
 		let active = true;
 		set(null);
 		show("");
-		api("/recommendations")
-			.then((v) => {
-				if (active) set(v);
-			})
-			.catch((e) => {
-				if (active) show(e.message);
-			});
+		if (source)
+			api("/recommendations?source=" + source)
+				.then((result) => {
+					if (active) set(result);
+				})
+				.catch((e) => {
+					if (active) show(e.message);
+				});
 		return () => {
 			active = false;
 		};
-	}, [me.codeforces?.handle, me.codeforces?.synced_at, me.leetcode, retry]);
+	}, [source, version, retry]);
+	return {
+		plan,
+		error,
+		retry: () => again(retry + 1),
+		items: plan ? [...plan.problems, ...plan.alternatives].slice(0, 5) : [],
+	};
+}
+
+function Today({ me, data }) {
+	const [error, show] = useState(""),
+		[pending, wait] = useState(false),
+		[done, finish] = useState({});
+	const lc = usePractice(
+		"leetcode",
+		JSON.stringify([
+			me.last_sync,
+			data.problems.map((p) => [p.slug, p.topic, p.needed_hint]),
+			Object.keys(data.ratings).filter((k) => k.startsWith("lc:")),
+		]),
+	);
+	const cf = usePractice(
+		me.codeforces ? "codeforces" : null,
+		JSON.stringify([
+			me.codeforces?.synced_at,
+			Object.keys(data.ratings).filter((k) => k.startsWith("cf:")),
+		]),
+	);
 	const due = data.problems.filter((p) => data.due_now.includes(p.slug));
 	const p = due.find((p) => p.needed_hint) || due[0];
 	const review = p
@@ -218,9 +245,6 @@ function Today({ me, data }) {
 					: "This is your oldest due review.",
 			}
 		: null;
-	const tasks = picks
-		? [...picks.problems, ...picks.alternatives].slice(0, 2)
-		: [];
 	async function record(item, value, label, isReview) {
 		wait(true);
 		show("");
@@ -238,26 +262,27 @@ function Today({ me, data }) {
 			wait(false);
 		}
 	}
-	function card(item, index, isReview = false) {
+	function card(item, index, isReview = false, group = lc, name = "LeetCode") {
 		const status =
 			done[item?.id] || data.ratings[item?.id]?.result?.replaceAll("_", " ");
 		return (
 			<article key={index}>
 				<small>
-					0{index} / {isReview ? "REVIEW" : "NEW PRACTICE"}
+					0{index} / {isReview ? "REVIEW" : name.toUpperCase()}
 				</small>
 				{!item ? (
 					<p>
 						{isReview
 							? "All caught up. Your next review will appear here."
-							: picks
+							: group.plan
 								? "No more suggestions available."
-								: error
+								: group.error
 									? "Suggestions unavailable."
 									: "Finding a problem…"}
 					</p>
 				) : (
 					<>
+						{!isReview && <div className="focus">Practice · {item.topic}</div>}
 						<h3>
 							<a href={item.url} target="_blank" rel="noreferrer">
 								{item.title} ↗
@@ -299,6 +324,40 @@ function Today({ me, data }) {
 			</article>
 		);
 	}
+	function more(group, name, skip) {
+		if (group.error)
+			return (
+				<p role="alert">
+					{name} · {group.error} <button onClick={group.retry}>Retry</button>
+				</p>
+			);
+		if (!group.plan) return null;
+		const rest = group.items.slice(skip);
+		return (
+			<details className="more">
+				<summary>
+					{name} ·{" "}
+					{rest.length ? rest.length + " more problems" : "How picks work"}
+				</summary>
+				<p>{group.plan.notice}</p>
+				{rest.map((t) => (
+					<section key={t.id}>
+						<small>
+							{t.topic.toUpperCase()}{" "}
+							{t.probability != null
+								? " · " + Math.round(100 * t.probability) + "% IN 7 DAYS"
+								: ""}
+						</small>
+						<br />
+						<a href={t.url} target="_blank" rel="noreferrer">
+							{t.title} ↗
+						</a>
+						<p>{t.reason}</p>
+					</section>
+				))}
+			</details>
+		);
+	}
 	return (
 		<div className="daily">
 			<div className="dailyhead">
@@ -306,38 +365,36 @@ function Today({ me, data }) {
 					<small>YOUR DAILY PLAN</small>
 					<h2>Today</h2>
 					<p>
-						One review and two fresh challenges. Mark a hint after solving with
-						help.
+						{me.codeforces
+							? "One review, one LeetCode pick and one Codeforces pick."
+							: "One review and two LeetCode picks."}
 					</p>
 				</div>
 				<Progress data={data} />
 			</div>
 			<div className="tasks">
 				{card(review, 1, true)}
-				{card(tasks[0], 2)}
-				{card(tasks[1], 3)}
+				{card(lc.items[0], 2)}
+				{me.codeforces
+					? card(cf.items[0], 3, false, cf, "Codeforces")
+					: card(lc.items[1], 3)}
 			</div>
-			{error && (
-				<p role="alert">
-					{error} <button onClick={() => again(retry + 1)}>Retry</button>
+			{error && <p role="alert">{error}</p>}
+			{more(lc, "LeetCode", me.codeforces ? 1 : 2)}
+			{me.codeforces ? (
+				more(cf, "Codeforces", 1)
+			) : (
+				<p>
+					<button
+						onClick={() => {
+							document.getElementById("cfPanel").open = true;
+							document.querySelector("#cfForm input").focus();
+						}}
+					>
+						Connect Codeforces →
+					</button>{" "}
+					Get a second practice list alongside LeetCode.
 				</p>
-			)}
-			{picks && (
-				<>
-					<p>{picks.notice}</p>
-					<details>
-						<summary>Show focus topic and more problems</summary>
-						<p>{picks.topic || "No topics yet"}</p>
-						{[...picks.problems, ...picks.alternatives].slice(2, 5).map((t) => (
-							<p key={t.id}>
-								<a href={t.url} target="_blank" rel="noreferrer">
-									{t.title} ↗
-								</a>{" "}
-								· {t.reason}
-							</p>
-						))}
-					</details>
-				</>
 			)}
 			<Pilot me={me} />
 			<DeleteAccount />

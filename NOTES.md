@@ -1049,3 +1049,15 @@ The [final audit](docs/codeforces-10000.md) confirms 2,000 people per rating gro
 **Interview question.** Does 69.3% success across a group of predictions prove that every 60% estimate is accurate? No. A group average can hide errors for particular ratings or problem types.
 
 **Exercise.** In `ml/test_features.py`, add a rating update one second after the attempt and confirm the earlier feature vector stays unchanged. Run `.venv/bin/python -m pytest ml -q`.
+
+## Milestone 18 — Two practice lists and a new tour
+
+**What changed.** Connecting Codeforces used to replace LeetCode suggestions. Today requests both independently through the same JWT login. Try `GET /recommendations?source=leetcode` or `GET /recommendations?source=codeforces`. Omitting the source preserves older clients. A missing link returns 409 for the explicit Codeforces request. The review stays separate.
+
+**Why these picks.** In `recommend.py`, LeetCode uses hints and public skill counts. Codeforces joins visible solo attempts to catalog tags. Each contest and problem index counts once. A later acceptance closes it. A topic with three open problems in ten attempts scores 3 / (10 + 5). The extra five reduce the influence of very small samples. This is a ranking rule, independent of the model’s probability. Tags can overlap. Missing catalog entries, private data and the existing 100,000-submission limit constrain coverage. The cache version prevents old shortlists from masking the change.
+
+**How it works.** `main.py` selects a source. `ui/today.jsx` has one request per list, so a provider error leaves the other available. `static/today.css` highlights each focus. Rebuild `static/today.js` with npm run build inside ui. The new tests in `test_tracker.py` simulate a provider outage and ten retries.
+
+**Presentation.** `docs/index.html` is a standalone GitHub Pages showcase. `docs/.nojekyll` enables plain static delivery. Railway serves the authenticated app and film. `README.md` embeds the animated preview and model frame with links to detailed results. The new `motion/tour.py` animates vector shapes, camera moves, button presses and text with skia-python and sends raw frames to imageio-ffmpeg for H.264 encoding. Run it from the root with those two packages installed. The film uses macOS fonts, lasts 26 seconds and has no audio. The GIF is a short preview for readers who cannot play embedded video. The stills and poster come from the film. `static/index.html` supplies the text walkthrough. A screen recording would be easier to maintain but gives less control over camera movement. The first browser check also matched the walkthrough text. Restricting it to the Today cards fixed the test.
+
+**Quiz.** Why should ten wrong submissions on the same problem count as one open problem? **Exercise.** Add a second unsolved problem to the topic-count test and predict the new totals.

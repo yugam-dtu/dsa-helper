@@ -155,3 +155,13 @@
 		width: 100%;
 	}
 }
+.tasks .focus {
+	margin-top: 14px;
+	font-weight: 650;
+	text-transform: capitalize;
+	color: #14664b;
+}
+.daily .more section {
+	padding: 12px 0;
+	border-top: 1px solid #ffffff38;
+}

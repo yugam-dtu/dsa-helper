@@ -591,3 +591,35 @@ def test_preview_and_first_suggestion_agree(client):
     picks = client.get("/recommendations").json()
     assert picks["topic"] == "stack"
     assert "solved 1 in Stack" in picks["problems"][0]["reason"]
+
+
+def test_independent_practice_lists(client, monkeypatch):
+    import codeforces
+
+    register(client)
+    cf = "/recommendations?source=codeforces"
+    lc = "/recommendations?source=leetcode"
+    assert client.get(cf).status_code == 409
+    initial = client.get(lc).json()
+    assert initial["source"] == "leetcode"
+    monkeypatch.setattr(codeforces, "fetch", lambda *_: [])
+    client.put("/me/codeforces", json={"handle": "demo"})
+
+    def offline(*_):
+        raise codeforces.CodeforcesError(503, "offline")
+
+    monkeypatch.setattr(codeforces, "history_and_catalog", offline)
+    assert client.get(cf).status_code == 503
+    assert client.get(lc).json() == initial
+    assert client.get("/recommendations?source=unknown").status_code == 422
+
+
+def test_distinct_open_problems():
+    from recommend import topic_stats
+
+    rows = [[i, i, 42, "A", "WRONG_ANSWER", "PRACTICE"] for i in range(10)]
+    catalog = [{"contestId": 42, "index": "A", "tags": ["dp"]}]
+    totals, open_count = topic_stats(rows, catalog)
+    assert totals["dp"] == open_count["dp"] == 1
+    rows.append([11, 11, 42, "A", "OK", "PRACTICE"])
+    assert topic_stats(rows, catalog)[1]["dp"] == 0

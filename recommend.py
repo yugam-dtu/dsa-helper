@@ -109,35 +109,47 @@ def shortlist(rows, ratings, seen, catalog, now):
     return sorted(pool, key=lambda t: t[:4])
 
 
+def topic_stats(rows, catalog):
+    """Each solo problem votes once per tag, even after many retries."""
+    attempted = {(r[2], r[3]) for r in rows if r[4] not in (None, "TESTING")}
+    solved = {(r[2], r[3]) for r in rows if r[4] == "OK"}
+    total, open_count = Counter(), Counter()
+    for problem in catalog:
+        key = (problem.get("contestId"), problem.get("index"))
+        if key in attempted:
+            attempted.remove(key)
+            tags = set(problem.get("tags") or [])
+            total.update(tags)
+            if key not in solved:
+                open_count.update(tags)
+    return total, open_count
+
+
 def cf_choices(db, user):
     snap = user.cf_snapshot or {}
     now = datetime.now(UTC)
     if (
-        snap.get("picks") is not None
+        snap.get("pick_version") == 2
+        and snap.get("picks") is not None
         and (now - datetime.fromisoformat(snap["picked_at"])).total_seconds() < 3600
     ):
         return snap["picks"]
     rows, ratings, seen, catalog = codeforces.history_and_catalog(db, user.codeforces)
     pool = shortlist(rows, ratings, seen, catalog, int(now.timestamp()))
-    solved = {
-        (r["problem"]["contestId"], r["problem"]["index"])
-        for r in snap.get("rows", [])
-        if r["verdict"] == "OK"
-    }
-    trouble = Counter(
-        tag
-        for r in snap.get("rows", [])
-        if (r["problem"]["contestId"], r["problem"]["index"]) not in solved
-        for tag in r["problem"]["tags"]
-    )
+    totals, open_count = topic_stats(rows, catalog)
+
+    def priority(tag):
+        return (open_count[tag] / (totals[tag] + 5), -totals[tag])
+
     picks = []
     for fallback, distance, c, i, p, prob in pool:
-        tag = max(p["tags"], key=lambda t: trouble[t])
+        tag = max(p["tags"], key=priority)
         why = (
-            f"{trouble[tag]} recent submissions on still-open problems tagged {tag}."
-            if trouble[tag]
-            else f"Practice {tag} at rating {p['rating']}."
+            f"{open_count[tag]} of your {totals[tag]} attempted {tag} problems have no accepted submission. "
+            if open_count[tag]
+            else f"You’ve attempted {totals[tag]} problems tagged {tag}. "
         )
+        why += f"Problem rating {p['rating']}."
         picks.append(
             {
                 "id": f"cf:{c}:{i}",
@@ -155,28 +167,38 @@ def cf_choices(db, user):
             }
         )
     picks.sort(
-        key=lambda p: (p["probability"] is None, -trouble[p["topic"]], p["distance"])
+        key=lambda p: (
+            p["probability"] is None,
+            -priority(p["topic"])[0],
+            p["distance"],
+        )
     )
     result = [p for p in picks if p["probability"] is not None][:40] + [
         p for p in picks if p["probability"] is None
     ][:40]
-    user.cf_snapshot = {**snap, "picks": result, "picked_at": now.isoformat()}
+    user.cf_snapshot = {
+        **snap,
+        "pick_version": 2,
+        "picks": result,
+        "picked_at": now.isoformat(),
+    }
     db.commit()
     return result
 
 
-def plan(user, choices):
+def plan(user, choices, source=None):
+    cf = (source == "codeforces") if source else bool(user.codeforces)
     feedback = (user.pilot or {}).get("ratings", {})
     unseen = [p for p in choices if p["id"] not in feedback]
     model = [p for p in unseen if p["probability"] is not None][:5]
     rules = [p for p in unseen if p["probability"] is None][:5]
-    primary = model if user.codeforces else rules
+    primary = model if cf else rules
     return {
-        "source": "codeforces" if user.codeforces else "leetcode",
+        "source": "codeforces" if cf else "leetcode",
         "topic": next((p["topic"] for p in primary + rules), None),
         "problems": primary,
-        "alternatives": rules if user.codeforces else [],
+        "alternatives": rules if cf else [],
         "notice": "Experimental seven-day estimates. The 50–70% range is uncertain. Any extra picks use rating proximity."
-        if user.codeforces
+        if cf
         else "Topic rules only. Problems missing from your log may already be solved on LeetCode.",
     }

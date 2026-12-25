@@ -383,28 +383,34 @@ def preview(data: Profile):
 
 
 @app.get("/recommendations")
-def recommendations(user: Me, db: DB):
-    if user.codeforces:
+def recommendations(
+    user: Me, db: DB, source: Literal["leetcode", "codeforces"] | None = None
+):
+    source = source or ("codeforces" if user.codeforces else "leetcode")
+    cf = source == "codeforces"
+    if cf:
         user = db.scalar(
             select(User)
             .where(User.id == user.id)
             .with_for_update()
             .execution_options(populate_existing=True)
         )
+        if not user or not user.codeforces:
+            raise HTTPException(409, "Connect a Codeforces handle first.")
     try:
         choices = (
             recommend.cf_choices(db, user)
-            if user.codeforces
+            if cf
             else recommend.leetcode_choices(
                 user,
                 db.scalars(select(Problem).where(Problem.user_id == user.id)).all(),
             )
         )
-        if user.codeforces and not choices:
+        if cf and not choices:
             raise HTTPException(
                 422, "No unseen rated problems nearby. Sync again later."
             )
-        return recommend.plan(user, choices)
+        return recommend.plan(user, choices, source)
     except codeforces.CodeforcesError as exc:
         raise HTTPException(exc.code, str(exc)) from exc
 
