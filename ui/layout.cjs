@@ -125,7 +125,7 @@ const { chromium } = require("playwright-core"),
 				.evaluate((el) => el.scrollWidth <= el.clientWidth),
 		);
 		await p.click("#submitAuth");
-		await p.locator(".tasks a").first().waitFor();
+		await p.locator(".queue .pickrow a").first().waitFor();
 		await p.evaluate(() => document.fonts.ready);
 		await p.evaluate(() =>
 			document
@@ -161,6 +161,20 @@ const { chromium } = require("playwright-core"),
 				[width],
 				"Dashboard overflow at " + width,
 			);
+			for (const label of ["Topics", "Account", "Reviews", "Progress"]) {
+				await p.getByRole("button", { name: label, exact: true }).click();
+				if (label === "Topics") {
+					await p.locator(".library .pickrow a").first().waitFor();
+					await p.getByRole("button", { name: "CP-31", exact: true }).click();
+					await p.locator(".library input").fill("Halloumi");
+					assert.equal(await p.locator(".library .pickrow").count(), 1);
+				}
+				assert.deepStrictEqual(
+					await check(),
+					[width],
+					label + " overflow " + width + JSON.stringify(await check()),
+				);
+			}
 			const issues = await p.evaluate(() => {
 				const all = [...document.querySelectorAll("#tracker .card,.daily")];
 				const invalid = all.filter(
@@ -188,6 +202,7 @@ const { chromium } = require("playwright-core"),
 				[0, false, []],
 				"Window, streak or color regression " + width + JSON.stringify(issues),
 			);
+			await p.locator(".sections button").first().click();
 			await p.locator("#add").click();
 			assert.deepStrictEqual(
 				await check(),
@@ -199,6 +214,7 @@ const { chromium } = require("playwright-core"),
 			await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
 		}
 		{
+			await p.getByRole("button", { name: "Reviews", exact: true }).click();
 			await p.locator("#filter").click();
 			await p.locator("#list button").first().click();
 			assert(

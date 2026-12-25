@@ -1,3 +1,5 @@
+import Sheets from "./Sheets";
+import { createPortal } from "react-dom";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -195,7 +197,7 @@ function usePractice(source, version) {
 		set(null);
 		show("");
 		if (source)
-			api("/recommendations?source=" + source)
+			api("/recommendations?limit=10&source=" + source)
 				.then((result) => {
 					if (active) set(result);
 				})
@@ -210,18 +212,18 @@ function usePractice(source, version) {
 		plan,
 		error,
 		retry: () => again(retry + 1),
-		items: plan ? [...plan.problems, ...plan.alternatives].slice(0, 5) : [],
+		items: plan ? [...plan.problems, ...plan.alternatives].slice(0, 10) : [],
 	};
 }
 
 function Today({ me, data }) {
 	const [error, show] = useState(""),
-		[pending, wait] = useState(false),
-		[done, finish] = useState({});
+		[pending, wait] = useState(false);
 	const lc = usePractice(
 		"leetcode",
 		JSON.stringify([
 			me.last_sync,
+			data.sheet,
 			data.problems.map((p) => [p.slug, p.topic, p.needed_hint]),
 			Object.keys(data.ratings).filter((k) => k.startsWith("lc:")),
 		]),
@@ -230,6 +232,7 @@ function Today({ me, data }) {
 		me.codeforces ? "codeforces" : null,
 		JSON.stringify([
 			me.codeforces?.synced_at,
+			data.sheet,
 			Object.keys(data.ratings).filter((k) => k.startsWith("cf:")),
 		]),
 	);
@@ -254,7 +257,7 @@ function Today({ me, data }) {
 					needed_hint: value === "needed_hint",
 				});
 			else await api("/feedback", "POST", { problem: item.id, result: value });
-			finish((old) => ({ ...old, [item.id]: label }));
+			show("Saved · " + item.title + " · " + label);
 			await refresh();
 		} catch (e) {
 			show(e.message);
@@ -262,146 +265,162 @@ function Today({ me, data }) {
 			wait(false);
 		}
 	}
-	function card(item, index, isReview = false, group = lc, name = "LeetCode") {
-		const status =
-			done[item?.id] || data.ratings[item?.id]?.result?.replaceAll("_", " ");
+	function reviewCard() {
 		return (
-			<article key={index}>
-				<small>
-					0{index} / {isReview ? "REVIEW" : name.toUpperCase()}
-				</small>
-				{!item ? (
-					<p>
-						{isReview
-							? "All caught up. Your next review will appear here."
-							: group.plan
-								? "No more suggestions available."
-								: group.error
-									? "Suggestions unavailable."
-									: "Finding a problem…"}
-					</p>
-				) : (
+			<article>
+				<small>REVIEW</small>
+				{review ? (
 					<>
-						{!isReview && <div className="focus">Practice · {item.topic}</div>}
 						<h3>
-							<a href={item.url} target="_blank" rel="noreferrer">
-								{item.title} ↗
+							<a href={review.url} target="_blank" rel="noreferrer">
+								{review.title} ↗
 							</a>
 						</h3>
-						{item.probability != null && (
-							<b>
-								Experimental · {Math.round(100 * item.probability)}% in 7 days
-							</b>
-						)}
-						<details>
-							<summary>Why this problem?</summary>
-							<p>{item.reason}</p>
-						</details>
-						{status ? (
-							<p role="status">✓ {status}</p>
-						) : (
-							<div className="actions">
-								{[
-									["solved", "Solved"],
-									["needed_hint", "Needed hint"],
-									["too_easy", "Too easy"],
-									["too_hard", "Too hard"],
-								]
-									.slice(0, isReview ? 2 : 4)
-									.map(([v, label]) => (
-										<button
-											key={v}
-											disabled={pending}
-											onClick={() => record(item, v, label, isReview)}
-										>
-											{label}
-										</button>
-									))}
-							</div>
-						)}
+						<p>{review.reason}</p>
+						<div className="actions">
+							{["Solved", "Needed hint"].map((label, i) => (
+								<button
+									key={label}
+									disabled={pending}
+									onClick={() =>
+										record(review, i ? "needed_hint" : "solved", label, true)
+									}
+								>
+									{label}
+								</button>
+							))}
+						</div>
 					</>
+				) : (
+					<p>All caught up. Your next review will appear here.</p>
 				)}
 			</article>
 		);
 	}
-	function more(group, name, skip) {
-		if (group.error)
-			return (
-				<p role="alert">
-					{name} · {group.error} <button onClick={group.retry}>Retry</button>
-				</p>
-			);
-		if (!group.plan) return null;
-		const rest = group.items.slice(skip);
-		return (
-			<details className="more">
-				<summary>
-					{name} ·{" "}
-					{rest.length
-						? rest.length +
-							(rest.length === 1 ? " more problem" : " more problems")
-						: "How picks work"}
-				</summary>
-				<p>{group.plan.notice}</p>
-				{rest.map((t) => (
-					<section key={t.id}>
-						<small>
-							{t.topic.toUpperCase()}{" "}
-							{t.probability != null
-								? " · " + Math.round(100 * t.probability) + "% IN 7 DAYS"
-								: ""}
-						</small>
-						<br />
-						<a href={t.url} target="_blank" rel="noreferrer">
-							{t.title} ↗
-						</a>
-						<p>{t.reason}</p>
-					</section>
-				))}
-			</details>
-		);
-	}
+	const [view, open] = useState("Today"),
+		[provider, select] = useState("LeetCode");
+	useEffect(() => {
+		for (const [id, name] of [
+			["settings", "Account"],
+			["stats", "Progress"],
+			["reviews", "Reviews"],
+		])
+			document.getElementById(id).hidden = view !== name;
+	}, [view]);
+	const group = provider === "LeetCode" ? lc : cf;
 	return (
-		<div className="daily">
-			<div className="dailyhead">
-				<div>
-					<small>YOUR DAILY PLAN</small>
-					<h2>Today</h2>
-					<p>
-						{me.codeforces
-							? "One review, one LeetCode pick and one Codeforces pick."
-							: "One review and two LeetCode picks."}
-					</p>
+		<>
+			<div className="switches sections">
+				{["Today", "Topics", "Reviews", "Progress", "Account"].map((t) => (
+					<button key={t} aria-pressed={view === t} onClick={() => open(t)}>
+						{t}
+					</button>
+				))}
+			</div>
+			{view === "Topics" && <Sheets me={me} data={data} cf={cf} />}
+			{view === "Today" && (
+				<div className="daily">
+					<div className="dailyhead">
+						<div>
+							<small>YOUR DAILY PLAN</small>
+							<h2>Today</h2>
+							<p>Pick two problems from your next 10.</p>
+						</div>
+						<Progress data={data} />
+					</div>
+					<div className="tasks">{reviewCard()}</div>
+					{error && <p role="status">{error}</p>}
+					<section className="queue">
+						<h2>Next 10</h2>
+						<div className="switches">
+							{["LeetCode", "Codeforces"].map((t) => (
+								<button
+									key={t}
+									aria-pressed={provider === t}
+									onClick={() => select(t)}
+								>
+									{t}
+								</button>
+							))}
+						</div>
+						{provider === "Codeforces" && !me.codeforces ? (
+							<button
+								onClick={() => {
+									open("Account");
+									document.getElementById("cfPanel").open = true;
+								}}
+							>
+								Connect Codeforces →
+							</button>
+						) : group.error ? (
+							<p role="alert">
+								{group.error} <button onClick={group.retry}>Retry</button>
+							</p>
+						) : !group.plan ? (
+							<p>Finding problems…</p>
+						) : (
+							<>
+								<p>{group.plan.notice}</p>
+								{!group.items.length && (
+									<p>No suggestions left. Explore Topics.</p>
+								)}
+								{group.items.map((t, i) => (
+									<div key={t.id} className="pickrow">
+										<div>
+											<small>
+												{String(i + 1).padStart(2, "0")} / {t.topic}
+												{t.probability != null
+													? " · " +
+														Math.round(t.probability * 100) +
+														"% in 7 days"
+													: ""}
+											</small>
+											<a href={t.url} target="_blank" rel="noreferrer">
+												{t.title} ↗
+											</a>
+											<details>
+												<summary>Why &amp; feedback</summary>
+												<p>{t.reason}</p>
+												<div className="actions">
+													{[
+														"Solved",
+														"Needed hint",
+														"Too easy",
+														"Too hard",
+													].map((label) => (
+														<button
+															key={label}
+															disabled={pending}
+															onClick={() =>
+																record(
+																	t,
+																	label.toLowerCase().replace(" ", "_"),
+																	label,
+																	false,
+																)
+															}
+														>
+															{label}
+														</button>
+													))}
+												</div>
+											</details>
+										</div>
+									</div>
+								))}
+							</>
+						)}
+					</section>
 				</div>
-				<Progress data={data} />
-			</div>
-			<div className="tasks">
-				{card(review, 1, true)}
-				{card(lc.items[0], 2)}
-				{me.codeforces
-					? card(cf.items[0], 3, false, cf, "Codeforces")
-					: card(lc.items[1], 3)}
-			</div>
-			{error && <p role="alert">{error}</p>}
-			{more(lc, "LeetCode", me.codeforces ? 1 : 2)}
-			{me.codeforces ? (
-				more(cf, "Codeforces", 1)
-			) : (
-				<p>
-					<button
-						onClick={() => {
-							document.getElementById("cfPanel").open = true;
-							document.querySelector("#cfForm input").focus();
-						}}
-					>
-						Connect Codeforces →
-					</button>{" "}
-					Get a second practice list alongside LeetCode.
-				</p>
 			)}
-			<Pilot me={me} />
-			<DeleteAccount />
-		</div>
+			{createPortal(
+				<>
+					<Pilot me={me} />
+					<DeleteAccount />
+				</>,
+				document.getElementById("extras"),
+			)}
+		</>
 	);
 }
 createRoot(document.getElementById("previewRoot")).render(<Preview />);

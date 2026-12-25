@@ -368,3 +368,143 @@ dialog :is(input, textarea, select) {
 		padding: 8px;
 	}
 }
+
+#tracker [hidden] {
+	display: none !important;
+}
+#settings,
+#stats,
+#extras {
+	display: grid;
+	gap: var(--gap);
+	grid-template-columns: minmax(0, 1fr);
+}
+#dailyRoot .switches {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 16px 0;
+}
+#dailyRoot .sections {
+	margin: 0;
+}
+#dailyRoot .sections button {
+	flex: 1 1 110px;
+}
+#dailyRoot .sections + * {
+	margin-top: var(--gap);
+}
+#dailyRoot button[aria-pressed="true"] {
+	background: black;
+	color: white;
+	box-shadow: none;
+}
+#dailyRoot .queue {
+	margin-top: 32px;
+	border-top: 4px double;
+	padding-top: 24px;
+}
+#dailyRoot .pickrow {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	border-top: 1px solid;
+	padding: 14px 0;
+}
+#dailyRoot .pickrow > div {
+	min-width: 0;
+}
+#dailyRoot .pickrow small {
+	display: block;
+	font-size: 14px;
+	letter-spacing: 0.03em;
+	margin-bottom: 4px;
+}
+#dailyRoot .pickrow a {
+	font-size: 21px;
+	line-height: 1.25;
+}
+#dailyRoot .pickrow details {
+	border: none;
+	margin: 0;
+	padding: 0;
+	box-shadow: none;
+}
+#dailyRoot .pickrow summary {
+	font-size: 15px;
+}
+#dailyRoot .pickrow > :last-child:not(div) {
+	flex: none;
+}
+.library progress {
+	display: block;
+	width: 100%;
+	accent-color: black;
+	margin: 10px 0 20px;
+}
+.library .filters {
+	display: grid;
+	grid-template-columns: 1.3fr 1fr 0.7fr;
+	gap: 12px;
+}
+.library :is(input, select) {
+	font: inherit;
+	display: block;
+	background: white;
+	color: black;
+	border: 2px solid;
+	min-height: 46px;
+	width: 100%;
+	padding: 6px;
+}
+.library label {
+	min-width: 0;
+}
+#extras textarea {
+	width: 100%;
+	display: block;
+}
+@media (max-width: 720px) {
+	.library .filters {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#dailyRoot .sections button {
+		flex: 1 1 26%;
+		padding: 6px;
+		font-size: 15px;
+	}
+	#dailyRoot .pickrow a {
+		font-size: 18px;
+	}
+	#dailyRoot .pickrow button {
+		padding: 6px 9px;
+	}
+}
+
+#tracker .daily .tasks {
+	grid-template-columns: minmax(0, 1fr);
+}
+#tracker .daily .tasks article {
+	min-height: 0;
+}
+#tracker .tasks article .actions {
+	max-width: 400px;
+}
+#tracker .queue .pickrow > div {
+	width: 100%;
+}
+@media (min-width: 760px) {
+	#tracker .queue .pickrow > div {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: 16px;
+		align-items: center;
+	}
+	#tracker .queue .pickrow small {
+		grid-column: 1 / -1;
+	}
+	#tracker .queue .pickrow details[open] {
+		grid-column: 1 / -1;
+	}
+}

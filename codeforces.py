@@ -105,8 +105,24 @@ def refresh(db, user, handle):
     ):
         return
     rows = fetch(db, handle)
+    from recommend import CP_IDS
+
+    completed = (
+        set((user.cf_snapshot or {}).get("completed", []))
+        if user.codeforces == handle
+        else set()
+    )
+    for row in rows:
+        problem = row["problem"]
+        key = f"cf:{problem['contestId']}:{problem['index']}"
+        if row["verdict"] == "OK" and key in CP_IDS:
+            completed.add(key)
     user.codeforces = handle
-    user.cf_snapshot = {"synced_at": datetime.now(UTC).isoformat(), "rows": rows}
+    user.cf_snapshot = {
+        "synced_at": datetime.now(UTC).isoformat(),
+        "rows": rows,
+        "completed": sorted(completed),
+    }
     user.cf_error = None
 
 
@@ -171,7 +187,7 @@ _catalog = None
 
 
 def history_and_catalog(db, handle):
-    """Transient full public history. Only the resulting shortlist is cached."""
+    """Transient full public history. Cache only the shortlist and matching accepted sheet IDs."""
     from ml.collect import compact
 
     global _catalog

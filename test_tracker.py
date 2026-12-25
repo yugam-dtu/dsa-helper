@@ -623,3 +623,45 @@ def test_distinct_open_problems():
     assert totals["dp"] == open_count["dp"] == 1
     rows.append([11, 11, 42, "A", "OK", "PRACTICE"])
     assert topic_stats(rows, catalog)[1]["dp"] == 0
+
+
+def test_sheet_marks_and_ten(client):
+    import recommend
+
+    assert len(recommend.CP_IDS) == 372
+    assert sum(k.startswith("az:practice:") for k in recommend.SHEETS) == 453
+    register(client)
+
+    def mark(value, item="az:practice:37"):
+        return client.put("/practice/sheet", json={"item": item, "done": value})
+
+    assert mark(True, "bogus").status_code == 404
+    path = "/recommendations?limit=10&source=leetcode"
+    picks = lambda: [p["id"] for p in client.get(path).json()["problems"]]
+    assert len(set(picks())) == 10 and "lc:two-sum" in picks()
+    assert mark(True).status_code == 200
+    assert mark(True).json()["sheet"] == ["az:practice:37"]
+    assert "lc:two-sum" not in picks()
+    assert mark(False).json()["sheet"] == []
+    assert "lc:two-sum" in picks()
+    assert client.get("/recommendations?limit=11").status_code == 422
+    mark(True)
+    register(client)
+    assert client.get("/practice").json()["sheet"] == []
+
+
+def test_cp_sheet_history(monkeypatch):
+    from types import SimpleNamespace
+    import codeforces
+
+    user = SimpleNamespace(codeforces=None, cf_snapshot=None)
+    rows = [{"verdict": "OK", "problem": {"contestId": 1862, "index": "B"}}]
+    monkeypatch.setattr(codeforces, "fetch", lambda *args: rows)
+    codeforces.refresh(None, user, "first")
+    assert user.cf_snapshot["completed"] == ["cf:1862:B"]
+    rows.clear()
+    user.cf_snapshot["synced_at"] = ago.isoformat()
+    codeforces.refresh(None, user, "first")
+    assert user.cf_snapshot["completed"] == ["cf:1862:B"]
+    codeforces.refresh(None, user, "other")
+    assert not user.cf_snapshot["completed"]

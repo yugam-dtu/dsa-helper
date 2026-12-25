@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from time import monotonic
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Query, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -362,6 +362,8 @@ def dashboard(user: Me, db: DB):
         db.commit()
     return {
         "ratings": (user.pilot or {}).get("ratings", {}),
+        "sheet": (user.pilot or {}).get("sheet", []),
+        "completed": (user.cf_snapshot or {}).get("completed", []),
         "problems": rows,
         "insights": practice.insights(user.stats, rows, now),
         "intervals": practice.INTERVALS,
@@ -384,7 +386,10 @@ def preview(data: Profile):
 
 @app.get("/recommendations")
 def recommendations(
-    user: Me, db: DB, source: Literal["leetcode", "codeforces"] | None = None
+    user: Me,
+    db: DB,
+    source: Literal["leetcode", "codeforces"] | None = None,
+    limit: int = Query(5, ge=1, le=10),
 ):
     source = source or ("codeforces" if user.codeforces else "leetcode")
     cf = source == "codeforces"
@@ -410,7 +415,10 @@ def recommendations(
             raise HTTPException(
                 422, "No unseen rated problems nearby. Sync again later."
             )
-        return recommend.plan(user, choices, source)
+        result = recommend.plan(user, choices, source, limit)
+        if cf:
+            result["completed"] = (user.cf_snapshot or {}).get("completed", [])
+        return result
     except codeforces.CodeforcesError as exc:
         raise HTTPException(exc.code, str(exc)) from exc
 
@@ -429,6 +437,27 @@ def locked_user(db, user):
         .with_for_update()
         .execution_options(populate_existing=True)
     )
+
+
+class SheetMark(Input):
+    item: str = Field(max_length=100)
+    done: bool
+
+
+@app.put("/practice/sheet")
+def mark_sheet(data: SheetMark, user: Me, db: DB):
+    if data.item not in recommend.SHEETS:
+        raise HTTPException(404, "Unknown sheet item.")
+    user = locked_user(db, user)
+    pilot = user.pilot or {}
+    marks = set(pilot.get("sheet", []))
+    if data.done:
+        marks.add(data.item)
+    else:
+        marks.discard(data.item)
+    user.pilot = {**pilot, "sheet": sorted(marks)}
+    db.commit()
+    return {"sheet": sorted(marks)}
 
 
 @app.post("/feedback")

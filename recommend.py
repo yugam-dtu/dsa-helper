@@ -1,5 +1,7 @@
 """Keep suggestions for unseen problems separate from the review queue."""
 
+import json
+from pathlib import Path
 import re
 from collections import Counter
 from datetime import UTC, datetime
@@ -8,6 +10,14 @@ import codeforces
 import practice
 from ml.features import examples, position
 from ml.predict import load, predict
+
+SHEETS = {
+    i["id"]: i.get("match") or i["id"]
+    for i in json.loads(
+        Path(__file__).with_name("static").joinpath("sheets.json").read_text()
+    )
+}
+CP_IDS = {key for key in SHEETS if key.startswith("cf:")}
 
 TOPICS = {
     "array": "two-sum contains-duplicate move-zeroes product-of-array-except-self best-time-to-buy-and-sell-stock",
@@ -129,7 +139,7 @@ def cf_choices(db, user):
     snap = user.cf_snapshot or {}
     now = datetime.now(UTC)
     if (
-        snap.get("pick_version") == 2
+        snap.get("pick_version") == 3
         and snap.get("picks") is not None
         and (now - datetime.fromisoformat(snap["picked_at"])).total_seconds() < 3600
     ):
@@ -178,7 +188,11 @@ def cf_choices(db, user):
     ][:40]
     user.cf_snapshot = {
         **snap,
-        "pick_version": 2,
+        "pick_version": 3,
+        "completed": sorted(
+            set(snap.get("completed", []))
+            | (CP_IDS & {f"cf:{r[2]}:{r[3]}" for r in rows if r[4] == "OK"})
+        ),
         "picks": result,
         "picked_at": now.isoformat(),
     }
@@ -186,12 +200,15 @@ def cf_choices(db, user):
     return result
 
 
-def plan(user, choices, source=None):
+def plan(user, choices, source=None, limit=5):
     cf = (source == "codeforces") if source else bool(user.codeforces)
     feedback = (user.pilot or {}).get("ratings", {})
-    unseen = [p for p in choices if p["id"] not in feedback]
-    model = [p for p in unseen if p["probability"] is not None][:5]
-    rules = [p for p in unseen if p["probability"] is None][:5]
+    excluded = set(feedback) | {
+        SHEETS.get(k, k) for k in (user.pilot or {}).get("sheet", [])
+    }
+    unseen = [p for p in choices if p["id"] not in excluded]
+    model = [p for p in unseen if p["probability"] is not None][:limit]
+    rules = [p for p in unseen if p["probability"] is None][:limit]
     primary = model if cf else rules
     return {
         "source": "codeforces" if cf else "leetcode",

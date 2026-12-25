@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="/static/style.css">
 <script defer src="/static/app.js?v=week2"></script>
 <link rel="stylesheet" href="/static/today.css">
-<script defer src="/static/today.js"></script>
-<link rel="stylesheet" href="/static/retro.css?v=retro2"><link rel="stylesheet" href="/static/tracker.css"></head>
+<script defer src="/static/today.js?v=sheets1"></script>
+<link rel="stylesheet" href="/static/retro.css?v=retro2"><link rel="stylesheet" href="/static/tracker.css?v=sheets1"></head>
 <body>
 <header><strong><img src="/static/mac.svg" width="36" height="36" alt="">Recall</strong>
 <nav id="nav"><a href="#previewRoot">Preview</a><a href="#film">Tour</a><a href="#method">How it works</a><a href="#questions">FAQ</a>
@@ -40,14 +40,14 @@
 </section>
 <section id="method"><small>HOW IT WORKS</small><h2>From accepted to remembered.</h2>
 <div class="steps">
-<div><b>01 / Import</b><h3>Start with your solves</h3><p>Sync your last 20 accepted submissions. Add older problems by their LeetCode URL slug, like two-sum.</p></div>
-<div><b>02 / Reflect</b><h3>Make hints count</h3><p>Mark which problems needed a hint. Recall combines your ratings and public topic counts to suggest a place to start.</p></div>
-<div><b>03 / Review</b><h3>Space out practice</h3><p>Try the problem again without notes. Independent solves move the next review to 3, 7, 14 and 30 days. A hint brings it back tomorrow.</p></div>
+<div><b>01 / Import</b><h3>Start with your solves</h3><p>Import your latest 20 LeetCode accepts. Link Codeforces for CP-31.</p></div>
+<div><b>02 / Reflect</b><h3>Make hints count</h3><p>Mark a hint or pick a topic from Striver A2Z.</p></div>
+<div><b>03 / Review</b><h3>Space out practice</h3><p>Solve alone to space reviews out. Used a hint? Try again tomorrow.</p></div>
 </div></section>
 <section id="questions"><small>FAQ</small><h2>Before you start</h2>
 <details><summary>Why use Recall alongside LeetCode?</summary><p>An accepted solution tells you the code passed. Recall tracks whether you could solve it independently and tells you when to try again.</p></details>
 <details><summary>What data does Recall use?</summary><p>Recall stores your tracker login, password hash, public handles, practice history, topic totals and activity dates. We record signup time, day-seven returns, feedback and any optional pilot comment. Linking Codeforces also saves a snapshot of up to 100 public submissions. A self-hosted alfa service reads public LeetCode data. Never share a LeetCode password or cookie here.</p></details>
-<details><summary>Does machine learning choose my reviews?</summary><p>Your review dates follow rules based on hints and past reviews. We trained a model using a sample of 10,000 Codeforces accounts. Its experimental predictions apply only to new Codeforces suggestions. Public submissions and rating history are processed to find unseen problems. We cache the shortlist. <a href="https://github.com/yugam-dtu/dsa-tracker/blob/main/docs/results.md">Read the model results ↗</a></p></details>
+<details><summary>Does machine learning choose my reviews?</summary><p>Your review dates follow rules based on hints and past reviews. We trained a model using a sample of 10,000 Codeforces accounts. Its experimental predictions apply only to new Codeforces suggestions. Public submissions and rating history are processed to find unseen problems. We cache the shortlist and matching CP-31 accepted IDs. Manual sheet marks stay with your account. <a href="https://github.com/yugam-dtu/dsa-tracker/blob/main/docs/results.md">Read the model results ↗</a></p></details>
 <details><summary>How often does it sync?</summary><p>About every four hours while the service is awake. Click Sync now for an earlier check. Public data can be cached, and private activity may be missing.</p></details>
 <details><summary>What counts toward a streak?</summary><p>Any public LeetCode submission on a UTC calendar day counts. A review recorded only in Recall won’t change the LeetCode streak.</p></details>
 </section>
@@ -68,14 +68,15 @@
 </dialog>
 <section id="tracker" hidden>
 <div class="bar"><h1 id="greeting">Practice log</h1><button id="sync">↻ Sync now</button><button class="primary" id="add">+ Add problem</button></div>
+<p id="status"></p>
+<div id="dailyRoot"></div>
+<div id="settings" hidden>
 <details><summary id="account"></summary>
 <form id="profile" class="bar"><label>Public username<input required name="leetcode"></label><button>Save username</button></form>
 <p>Changing the username keeps existing practice history.</p></details>
-<p id="status"></p>
-<div id="dailyRoot"></div>
 <details id="cfPanel" class="card">
 <summary id="cfTitle">Connect Codeforces (optional)</summary>
-<p>Use a public handle to sync your latest 100 submissions. Recall saves the handle, submission IDs, times, problem IDs, tags and verdicts. No passwords or source code. Unlinking clears this snapshot.</p>
+<p>Use a public handle to sync your latest 100 submissions. Recall saves the handle, submission IDs, times, problem IDs, tags, verdicts and CP-31 matches from your public history. No passwords or source code. Unlinking clears this snapshot.</p>
 <form id="cfForm" class="bar">
 <label>Codeforces handle<input name="handle" required maxlength="50" placeholder="Public handle" autocapitalize="none" spellcheck="false"></label>
 <button class="primary" id="cfSave">Save and sync</button>
@@ -84,7 +85,8 @@
 <p id="cfInfo"></p>
 <p id="cfFeedback" role="status"></p>
 </details>
-<section class="overview">
+<div id="extras"></div></div>
+<div id="stats" hidden><section class="overview">
 <div class="card"><small>LEETCODE · ALL TIME</small><h2 id="solved"></h2><div id="counts"></div></div>
 <div class="card"><small>DAILY STREAK · UTC</small><h2 id="streak"></h2><div id="week"></div><p id="today"></p></div>
 </section>
@@ -93,7 +95,7 @@
 <p>Expand each level for solved counts. One problem can have several tags, so the tag totals overlap.</p></section>
 <section class="card plan"><small>PERSONAL PRACTICE</small><h2>What to practice today</h2>
 <div id="plan"></div></section>
-<div class="layout">
+</div><div id="reviews" class="layout" hidden>
 <section class="card"><div class="bar"><h2 id="total"></h2><button id="filter">Due only</button></div>
 <p>Sorted by next review. Record a result after trying the problem again.</p>
 <details class="explain"><summary>How are my revisions picked?</summary>

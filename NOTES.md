@@ -1094,3 +1094,17 @@ The first retro release still played the earlier green film. The new motion/tour
 **Interview question.** Why try a maximum-length name? An unbroken word can force a column beyond the viewport even if its container uses a percentage width.
 
 **Exercise.** Add a 412-pixel viewport to the width list and rerun the stress check.
+
+## Milestone 22 — Topic sheets and the next ten
+
+**Start here.** Today keeps one due review separate from the next ten suggestions for the selected platform. Try two of them. Open Why & feedback to record the outcome. Topics is a checklist, Reviews is your timed queue, Progress shows skill counts and Account contains handles and deletion. The earlier page stacked these workflows and repeated problems below the fold. The new navigation shows one at a time.
+
+**Data.** static/sheets.json is a local index of public titles, topics and links from [CP-31 by Priyansh Agarwal](https://www.tle-eliminators.com/cp-sheet), [Codeforces tags](https://codeforces.com/api/problemset.problems) and [Striver A2Z](https://takeuforward.org/prep-hub/strivers-a2z-dsa-sheet). It has 372 CP exercises across 12 ratings, 453 A2Z exercises and 41 distinct lessons. Basic Hashing appears twice in the syllabus. We count it once and omit contest placeholders. Five ambiguous CP names were checked by opening the original links. One primary tag keeps totals additive. Search includes secondary tags. A live catalog fetch would add an external dependency to every visit. Refresh this snapshot separately when the source curriculum changes. Some links need provider access and lessons without their own public URL lead to the syllabus.
+
+**Flow.** ui/today.jsx asks main.py for a limit of ten. Five remains the API default. recommend.py removes prior feedback and manual marks, ranks new suggestions and caches matching accepted CP IDs from eligible solo history. codeforces.py merges recent accepts on sync and resets automatic matches when the handle changes. Recommendations can return fewer when the eligible pool runs out. The ratings-based backup is labeled separately from predictions.
+
+**Progress.** ui/Sheets.jsx compares 289 mapped A2Z entries against the Recall LeetCode log. Each sync sees at most 20 recent accepts. Missing history can be checked manually. A sheet mark does not create a review or submit code to either platform. PUT /practice/sheet validates the ID and updates a set under the account row lock. The existing JSONB field keeps these small checklists simple. At higher write volume use a row per user and item with a unique constraint. Manual marks belong to the tracker account across handle changes. Imported log entries remain part of that account. Deleting the account removes marks.
+
+**Tests and maintenance.** test_tracker.py covers account isolation, bounded results, repeated marks and CF handle changes. ui/layout.cjs switches panels and searches a CP title at twelve widths. static/index.html and static/tracker.css supply the panels and responsive grids. Rebuild static/today.js from ui with npm run build. Avoid editing the bundle directly.
+
+**Interview check.** Why use contest ID and index? Titles repeat. Why PUT? Repeating the same checked state leaves the same result. Why separate lessons? Watching a lesson provides no evidence of an accepted submission. Exercise — change the sheet page size and check the final partial page.
